@@ -243,6 +243,46 @@ async function run() {
       assert.ok(dl.error, "Expected Storage RLS to block cross-user download");
     });
 
+    // 5. Verify 0003 marketplace, alerts & billing RLS boundaries
+    const alertA = await clientA
+      .from("job_alerts")
+      .insert({
+        user_id: userAId,
+        name: "Private Alert A",
+        desired_title: "Security Analyst",
+        frequency: "daily",
+      })
+      .select("id")
+      .single();
+    assert.ifError(alertA.error);
+
+    await check("job_alerts: User B cannot read/delete User A alert", async () => {
+      const read = await clientB.from("job_alerts").select("*").eq("id", alertA.data.id);
+      assert.equal(read.data?.length ?? 0, 0);
+      await clientB.from("job_alerts").delete().eq("id", alertA.data.id);
+      const stillThere = await clientA.from("job_alerts").select("id").eq("id", alertA.data.id);
+      assert.equal(stillThere.data?.length, 1);
+    });
+
+    await check("billing_events: authenticated client cannot read webhook logs", async () => {
+      const res = await clientB.from("billing_events").select("*").limit(1);
+      assert.ok(res.error || (res.data?.length ?? 0) === 0);
+    });
+
+    await check("payment_records: authenticated client cannot spoof inserts", async () => {
+      const ins = await clientB.from("payment_records").insert({
+        user_id: userBId,
+        provider: "stripe",
+        external_payment_id: `spoof-${stamp}`,
+        product_code: "pro_monthly",
+        product_type: "subscription",
+        amount_minor: 0,
+        currency: "GBP",
+        status: "succeeded",
+      });
+      assert.ok(ins.error, "Expected payment_records inserts to be denied to client");
+    });
+
     console.log(`\nALL ${results.length}/${results.length} TWO-USER RLS CHECKS PASSED`);
   } finally {
     if (uploadedPath) {
