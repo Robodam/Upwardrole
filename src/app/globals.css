@@ -1,0 +1,292 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  /* UpwardRole Brand & Semantic Palette (Light) */
+  --ur-ink: #17251f;
+  --ur-forest: #174c3c;
+  --ur-forest-hover: #123e31;
+  --ur-emerald: #2f8f6b;
+  --ur-emerald-text: #216b4f;
+  --ur-lime: #c7e7a5;
+  --ur-canvas: #f7f8f4;
+  --ur-surface: #ffffff;
+  --ur-surface-muted: #f0f3ee;
+  --ur-slate: #66736d;
+  --ur-border: #e3e9e4;
+  --ur-amber: #d99a35;
+  --ur-amber-bg: #fdf6e7;
+  --ur-amber-text: #7d540d;
+  --ur-rose: #c65c5c;
+  --ur-rose-bg: #faecec;
+  --ur-rose-text: #8f2d2d;
+  --ur-emerald-bg: #eaf5f0;
+  --ur-accent-bg: #e8f1eb;
+  --ur-accent-fg: #174c3c;
+  --ur-lime-bg: rgba(199, 231, 165, 0.45);
+  --ur-lime-border: #a7ce7e;
+  --ur-lime-fg: #17251f;
+  --ur-shadow-card: 0 1px 2px rgba(23, 37, 31, 0.04), 0 4px 16px rgba(23, 37, 31, 0.025);
+  --ur-shadow-elevated: 0 24px 60px rgba(23, 76, 60, 0.11);
+  --ur-grid-line: rgba(23, 76, 60, 0.045);
+
+  /* shadcn/ui compatible semantic mappings */
+  --background: var(--ur-canvas);
+  --foreground: var(--ur-ink);
+  --card: var(--ur-surface);
+  --card-foreground: var(--ur-ink);
+  --popover: var(--ur-surface);
+  --popover-foreground: var(--ur-ink);
+  --primary: var(--ur-forest);
+  --primary-foreground: #ffffff;
+  --secondary: var(--ur-surface-muted);
+  --secondary-foreground: var(--ur-ink);
+  --muted: var(--ur-surface-muted);
+  --muted-foreground: var(--ur-slate);
+  --accent: var(--ur-accent-bg);
+  --accent-foreground: var(--ur-accent-fg);
+  --destructive: var(--ur-rose);
+  --destructive-foreground: #ffffff;
+  --border: var(--ur-border);
+  --input: var(--ur-border);
+  --ring: var(--ur-emerald);
+  --radius: 0.75rem;
+}
+
+.dark {
+  /* UpwardRole Brand & Semantic Palette (Dark Forest Charcoal) */
+  --ur-ink: #eef3ee;
+  --ur-forest: #2f8f6b;
+  --ur-forest-hover: #38a37b;
+  --ur-emerald: #44b589;
+  --ur-emerald-text: #7bd5b0;
+  --ur-lime: #c7e7a5;
+  --ur-canvas: #0d1512;
+  --ur-surface: #131f1a;
+  --ur-surface-muted: #192822;
+  --ur-slate: #98a9a1;
+  --ur-border: #22352d;
+  --ur-amber: #e2ab4b;
+  --ur-amber-bg: rgba(217, 154, 53, 0.14);
+  --ur-amber-text: #f0c97d;
+  --ur-rose: #d97676;
+  --ur-rose-bg: rgba(198, 92, 92, 0.15);
+  --ur-rose-text: #f1a8a8;
+  --ur-emerald-bg: rgba(47, 143, 107, 0.16);
+  --ur-accent-bg: rgba(47, 143, 107, 0.16);
+  --ur-accent-fg: #a8e6cb;
+  --ur-lime-bg: rgba(199, 231, 165, 0.16);
+  --ur-lime-border: rgba(199, 231, 165, 0.35);
+  --ur-lime-fg: #d9f0c0;
+  --ur-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.28), 0 8px 24px rgba(0, 0, 0, 0.18);
+  --ur-shadow-elevated: 0 28px 70px rgba(0, 0, 0, 0.45);
+  --ur-grid-line: rgba(199, 231, 165, 0.045);
+
+  --background: var(--ur-canvas);
+  --foreground: var(--ur-ink);
+  --card: var(--ur-surface);
+  --card-foreground: var(--ur-ink);
+  --popover: var(--ur-surface);
+  --popover-foreground: var(--ur-ink);
+  --primary: var(--ur-forest);
+  --primary-foreground: #09130f;
+  --secondary: var(--ur-surface-muted);
+  --secondary-foreground: var(--ur-ink);
+  --muted: var(--ur-surface-muted);
+  --muted-foreground: var(--ur-slate);
+  --accent: var(--ur-accent-bg);
+  --accent-foreground: var(--ur-accent-fg);
+  --destructive: var(--ur-rose);
+  --destructive-foreground: #ffffff;
+  --border: var(--ur-border);
+  --input: var(--ur-border);
+  --ring: var(--ur-emerald);
+}
+
+@theme inline {
+  --color-ur-ink: var(--ur-ink);
+  --color-ur-forest: var(--ur-forest);
+  --color-ur-forest-hover: var(--ur-forest-hover);
+  --color-ur-emerald: var(--ur-emerald);
+  --color-ur-emerald-text: var(--ur-emerald-text);
+  --color-ur-lime: var(--ur-lime);
+  --color-ur-canvas: var(--ur-canvas);
+  --color-ur-surface: var(--ur-surface);
+  --color-ur-surface-muted: var(--ur-surface-muted);
+  --color-ur-slate: var(--ur-slate);
+  --color-ur-border: var(--ur-border);
+  --color-ur-amber: var(--ur-amber);
+  --color-ur-amber-bg: var(--ur-amber-bg);
+  --color-ur-rose: var(--ur-rose);
+  --color-ur-rose-bg: var(--ur-rose-bg);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --font-sans: var(--font-inter), system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-manrope), var(--font-inter), system-ui, sans-serif;
+
+  --radius-sm: 0.5rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    color-scheme: light;
+  }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
+  html,
+  body {
+    background-color: var(--ur-canvas);
+    color: var(--ur-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+    transition: background-color 220ms ease, color 220ms ease;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ur-emerald);
+    outline-offset: 2px;
+  }
+
+  input,
+  textarea,
+  select {
+    color: var(--ur-ink);
+  }
+}
+
+@keyframes ur-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ur-float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes ur-pulse-soft {
+  0%, 100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.ur-animate-up {
+  animation: ur-fade-up 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ur-animate-up-delay {
+  animation: ur-fade-up 640ms cubic-bezier(0.22, 1, 0.36, 1) 110ms both;
+}
+
+.ur-animate-float {
+  animation: ur-float 6s ease-in-out infinite;
+}
+
+.ur-grid-backdrop {
+  background-image:
+    linear-gradient(to right, var(--ur-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--ur-grid-line) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse 80% 70% at 50% 0%, black 45%, transparent 100%);
+}
+
+/* Signature deep-forest panel gradient that looks rich in both light & dark modes */
+.ur-hero-forest-panel {
+  background: linear-gradient(145deg, #133f31 0%, #174c3c 52%, #1d5d49 100%);
+}
+
+.dark .ur-hero-forest-panel {
+  background: linear-gradient(145deg, #102820 0%, #15392c 55%, #1a4838 100%);
+}
+
+/* Sleek thin scrollbar matching UpwardRole theme */
+.ur-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(102, 115, 109, 0.35) transparent;
+}
+
+.dark .ur-scrollbar {
+  scrollbar-color: rgba(152, 169, 161, 0.25) transparent;
+}
+
+.ur-scrollbar::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.ur-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.ur-scrollbar::-webkit-scrollbar-thumb {
+  background-color: rgba(102, 115, 109, 0.3);
+  border-radius: 9999px;
+}
+
+.ur-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(47, 143, 107, 0.55);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
