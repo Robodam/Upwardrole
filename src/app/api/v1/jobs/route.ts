@@ -1,0 +1,126 @@
+import { requireUser } from "@/lib/auth/require-user";
+import { createClient } from "@/lib/supabase/server";
+import { AppError, jsonError, jsonSuccess } from "@/lib/errors";
+import { createVacancySchema } from "@/lib/marketplace/schemas";
+
+export async function GET(request: Request) {
+  try {
+    const supabase = await createClient();
+    const { searchParams } = new URL(request.url);
+    const q = searchParams.get("q")?.trim();
+    const region = searchParams.get("region");
+    const workMode = searchParams.get("workMode");
+    const employmentType = searchParams.get("employmentType");
+    const sponsorship = searchParams.get("sponsorship");
+    const minSalary = searchParams.get("minSalary");
+    const industry = searchParams.get("industry");
+
+    let query = supabase
+      .from("job_vacancies")
+      .select("*")
+      .eq("status", "published")
+      .order("is_sponsored_listing", { ascending: false })
+      .order("published_at", { ascending: false })
+      .limit(60);
+
+    if (region && region !== "all") query = query.eq("region", region);
+    if (workMode && workMode !== "all") query = query.eq("work_mode", workMode);
+    if (employmentType && employmentType !== "all")
+      query = query.eq("employment_type", employmentType);
+    if (industry && industry !== "all") query = query.ilike("industry", `%${industry}%`);
+    if (sponsorship === "licensed") {
+      query = query.in("sponsorship_status", ["verified_sponsor", "employer_reported"]);
+    } else if (sponsorship === "verified") {
+      query = query.eq("sponsorship_status", "verified_sponsor");
+    }
+    if (minSalary && !Number.isNaN(Number(minSalary))) {
+      query = query.gte("salary_max", Number(minSalary));
+    }
+    if (q) {
+      const safe = q.replace(/[%_,]/g, "");
+      if (safe) {
+        query = query.or(
+          `job_title.ilike.%${safe}%,company_name.ilike.%${safe}%,location.ilike.%${safe}%`
+        );
+      }
+    }
+
+    const { data: vacancies, error } = await query;
+    if (error) throw new AppError("INTERNAL_ERROR", error.message, 500);
+
+    // Attach saved flags if authenticated (public browse stays safe when signed out)
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    let savedIds: string[] = [];
+    if (user && vacancies && vacancies.length > 0) {
+      const { data: saved } = await supabase
+        .from("saved_jobs")
+        .select("vacancy_id")
+        .eq("user_id", user.id);
+      savedIds = (saved ?? []).map((s) => s.vacancy_id);
+    }
+
+    return jsonSuccess({ vacancies: vacancies ?? [], savedIds });
+  } catch (err) {
+    return jsonError(err);
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const { supabase, user } = await requireUser();
+    const raw = await request.json();
+    const parsed = createVacancySchema.safeParse(raw);
+    if (!parsed.success) {
+      throw new AppError("VALIDATION_ERROR", "Please check the vacancy fields.", 400, {
+        details: parsed.error.flatten(),
+      });
+    }
+
+    const input = parsed.data;
+    // Never auto-verify an employer's own declaration — always mark as employer_reported or not_verified
+    const sponsorshipStatus =
+      input.sponsorshipDeclared === "yes" ? "employer_reported" : "not_verified";
+
+    const { data: vacancy, error } = await supabase
+      .from("job_vacancies")
+      .insert({
+        posted_by_user_id: user.id,
+        job_title: input.jobTitle.trim(),
+        company_name: input.companyName.trim(),
+        company_description: input.companyDescription.trim(),
+        company_website: input.companyWebsite?.trim() || null,
+        industry: input.industry.trim(),
+        job_description: input.jobDescription.trim(),
+        responsibilities: input.responsibilities,
+        required_qualifications: input.requiredQualifications,
+        required_experience: input.requiredExperience ?? null,
+        required_skills: input.requiredSkills,
+        experience_level: input.experienceLevel ?? null,
+        employment_type: input.employmentType,
+        salary_min: input.salaryMin ?? null,
+        salary_max: input.salaryMax ?? null,
+        salary_currency: input.salaryCurrency,
+        location: input.location.trim(),
+        region: input.region,
+        work_mode: input.workMode,
+        deadline: input.deadline ?? null,
+        application_method: input.applicationMethod,
+        external_apply_url: input.externalApplyUrl?.trim() || null,
+        sponsorship_declared: input.sponsorshipDeclared,
+        sponsorship_status: sponsorshipStatus,
+        sponsorship_note: input.sponsorshipNote ?? null,
+        is_sponsored_listing: false, // Paid sponsored flag set strictly server-side via billing
+        status: "published",
+      })
+      .select("*")
+      .single();
+
+    if (error) throw new AppError("INTERNAL_ERROR", error.message, 500);
+    return jsonSuccess({ vacancy }, 201);
+  } catch (err) {
+    return jsonError(err);
+  }
+}

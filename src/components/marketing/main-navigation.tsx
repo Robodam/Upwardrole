@@ -11,11 +11,13 @@ import { UR_EASE } from "@/components/motion/motion-primitives";
 import { cn } from "@/lib/utils";
 
 const NAV_LINKS = [
-  { label: "Home", href: "#top" },
-  { label: "Features", href: "#features" },
-  { label: "How It Works", href: "#how-it-works" },
-  { label: "Pricing", href: "#pricing" },
-  { label: "About", href: "#privacy" },
+  { label: "Home", href: "/" },
+  { label: "Features", href: "/#features" },
+  { label: "Jobs", href: "/jobs" },
+  { label: "Sponsorship", href: "/sponsorship" },
+  { label: "Pricing", href: "/pricing" },
+  { label: "Resources", href: "/resources" },
+  { label: "About", href: "/about" },
 ];
 
 export function MainNavigation() {

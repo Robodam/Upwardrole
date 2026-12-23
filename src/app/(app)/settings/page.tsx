@@ -1,8 +1,21 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Download, Loader2, Trash2 } from "lucide-react";
+import {
+  AlertCircle,
+  Bell,
+  CheckCircle2,
+  CreditCard,
+  Download,
+  Eye,
+  EyeOff,
+  Loader2,
+  Lock,
+  Mail,
+  Trash2,
+} from "lucide-react";
 import { WorkspaceHeader } from "@/components/layout/placeholder-workspace";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Button } from "@/components/ui/button";
@@ -15,14 +28,93 @@ import {
 } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/client";
 
+function getPasswordStrength(pw: string): { label: string; score: number } {
+  let score = 0;
+  if (pw.length >= 8) score += 1;
+  if (pw.length >= 12) score += 1;
+  if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score += 1;
+  if (/\d/.test(pw) && /[^A-Za-z0-9]/.test(pw)) score += 1;
+  const labels = ["Too short", "Weak", "Fair", "Good", "Strong"];
+  return { label: labels[score] ?? "Weak", score };
+}
+
 export default function SettingsPage() {
   const router = useRouter();
+  const [currentEmail, setCurrentEmail] = React.useState("");
+  const [newEmail, setNewEmail] = React.useState("");
+  const [emailMsg, setEmailMsg] = React.useState<string | null>(null);
+  const [emailErr, setEmailErr] = React.useState<string | null>(null);
+  const [emailBusy, setEmailBusy] = React.useState(false);
+
+  const [newPassword, setNewPassword] = React.useState("");
+  const [confirmPassword, setConfirmPassword] = React.useState("");
+  const [showPw, setShowPw] = React.useState(false);
+  const [pwMsg, setPwMsg] = React.useState<string | null>(null);
+  const [pwErr, setPwErr] = React.useState<string | null>(null);
+  const [pwBusy, setPwBusy] = React.useState(false);
+
   const [confirmText, setConfirmText] = React.useState("");
   const [deleting, setDeleting] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
+  const [deleteError, setDeleteError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    const supabase = createClient();
+    supabase.auth.getUser().then(({ data }) => {
+      if (data.user?.email) setCurrentEmail(data.user.email);
+    });
+  }, []);
+
+  async function handleEmailChange(e: React.FormEvent) {
+    e.preventDefault();
+    setEmailMsg(null);
+    setEmailErr(null);
+    setEmailBusy(true);
+    try {
+      const res = await fetch("/api/v1/account/email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ newEmail }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error?.message ?? "Could not request email change.");
+      setEmailMsg(json.data.message);
+      setNewEmail("");
+    } catch (err) {
+      setEmailErr(err instanceof Error ? err.message : "Email update failed.");
+    } finally {
+      setEmailBusy(false);
+    }
+  }
+
+  async function handlePasswordChange(e: React.FormEvent) {
+    e.preventDefault();
+    setPwMsg(null);
+    setPwErr(null);
+    if (newPassword.length < 8) {
+      setPwErr("Password must be at least 8 characters.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPwErr("Passwords do not match.");
+      return;
+    }
+    setPwBusy(true);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) throw new Error(error.message);
+      setPwMsg("Password updated securely via Supabase Auth.");
+      setNewPassword("");
+      setConfirmPassword("");
+    } catch (err) {
+      setPwErr(err instanceof Error ? err.message : "Password update failed.");
+    } finally {
+      setPwBusy(false);
+    }
+  }
 
   async function handleDeleteAccount() {
-    setError(null);
+    setDeleteError(null);
     setDeleting(true);
     try {
       const res = await fetch("/api/v1/account", {
@@ -32,7 +124,7 @@ export default function SettingsPage() {
       });
       const json = await res.json();
       if (!res.ok) {
-        setError(json?.error?.message ?? "Could not delete account.");
+        setDeleteError(json?.error?.message ?? "Could not delete account.");
         return;
       }
       const supabase = createClient();
@@ -40,26 +132,180 @@ export default function SettingsPage() {
       router.push("/");
       router.refresh();
     } catch {
-      setError("Network error while deleting account.");
+      setDeleteError("Network error while deleting account.");
     } finally {
       setDeleting(false);
     }
   }
 
+  const strength = getPasswordStrength(newPassword);
+
   return (
     <div className="space-y-6">
       <WorkspaceHeader
         badge="Account & Privacy"
-        title="Settings and data controls"
-        description="Export your complete workspace data or permanently erase your account and private files."
+        title="Settings and account controls"
+        description="Manage your email, password, appearance, billing, job alerts, data export, and account erasure."
       />
 
+      {/* Quick Settings Navigation Cards */}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Card>
+          <CardContent className="flex items-center justify-between gap-3 p-5">
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--ur-accent-bg)] text-[var(--ur-accent-fg)]">
+                <CreditCard className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div>
+                <p className="font-display text-sm font-semibold text-ur-ink">
+                  Billing &amp; Payments
+                </p>
+                <p className="text-xs text-ur-slate">Stripe, PayPal, plans &amp; AI credits</p>
+              </div>
+            </div>
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/settings/billing">Manage</Link>
+            </Button>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="flex items-center justify-between gap-3 p-5">
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--ur-accent-bg)] text-[var(--ur-accent-fg)]">
+                <Bell className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div>
+                <p className="font-display text-sm font-semibold text-ur-ink">Job Alerts</p>
+                <p className="text-xs text-ur-slate">Email frequency &amp; sponsorship alerts</p>
+              </div>
+            </div>
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/settings/alerts">Configure</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Email Management */}
       <Card>
         <CardHeader>
-          <CardTitle>Appearance</CardTitle>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Mail className="h-4 w-4 text-ur-emerald-text" aria-hidden="true" />
+            Email address
+          </CardTitle>
           <CardDescription>
-            Switch between UpwardRole’s calm warm-canvas light theme and forest-charcoal dark
-            theme. Your preference is saved automatically on this device.
+            Registered email: <strong className="text-ur-ink">{currentEmail || "Loading..."}</strong>.
+            Changes require inbox verification before taking effect.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleEmailChange} className="space-y-3">
+            {emailErr && (
+              <p role="alert" className="flex items-center gap-1.5 text-xs text-[var(--ur-rose-text)]">
+                <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                {emailErr}
+              </p>
+            )}
+            {emailMsg && (
+              <p className="flex items-center gap-1.5 text-xs text-ur-emerald-text">
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                {emailMsg}
+              </p>
+            )}
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <input
+                type="email"
+                required
+                value={newEmail}
+                onChange={(e) => setNewEmail(e.target.value)}
+                placeholder="Enter new email address"
+                className="h-10 flex-1 rounded-[10px] border border-ur-border bg-ur-canvas px-3 text-sm sm:max-w-sm"
+              />
+              <Button type="submit" disabled={emailBusy}>
+                {emailBusy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                Send verification
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+
+      {/* Password Management */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Lock className="h-4 w-4 text-ur-emerald-text" aria-hidden="true" />
+            Change password
+          </CardTitle>
+          <CardDescription>
+            Managed securely by Supabase Auth — passwords are never stored in application tables.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handlePasswordChange} className="space-y-3">
+            {pwErr && (
+              <p role="alert" className="text-xs text-[var(--ur-rose-text)]">{pwErr}</p>
+            )}
+            {pwMsg && (
+              <p className="text-xs text-ur-emerald-text">{pwMsg}</p>
+            )}
+            <div className="grid gap-3 sm:max-w-md">
+              <div className="relative">
+                <input
+                  type={showPw ? "text" : "password"}
+                  required
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="New password (min 8 characters)"
+                  className="h-10 w-full rounded-[10px] border border-ur-border bg-ur-canvas pr-10 pl-3 text-sm"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPw((v) => !v)}
+                  aria-label="Toggle password visibility"
+                  className="absolute top-1/2 right-2.5 -translate-y-1/2 text-ur-slate"
+                >
+                  {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+              {newPassword && (
+                <div className="space-y-1">
+                  <div className="flex gap-1">
+                    {[1, 2, 3, 4].map((bar) => (
+                      <span
+                        key={bar}
+                        className={`h-1.5 flex-1 rounded-full ${
+                          bar <= strength.score ? "bg-ur-emerald" : "bg-ur-border"
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  <p className="text-[11px] text-ur-slate">Strength: {strength.label}</p>
+                </div>
+              )}
+              <input
+                type={showPw ? "text" : "password"}
+                required
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Confirm new password"
+                className="h-10 w-full rounded-[10px] border border-ur-border bg-ur-canvas px-3 text-sm"
+              />
+            </div>
+            <Button type="submit" disabled={pwBusy}>
+              {pwBusy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+              Update password
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+
+      {/* Appearance */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Appearance</CardTitle>
+          <CardDescription>
+            Switch between UpwardRole’s light warm-canvas and dark forest-charcoal themes.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -67,12 +313,12 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
 
+      {/* Export & Delete */}
       <Card>
         <CardHeader>
-          <CardTitle>Export your data</CardTitle>
+          <CardTitle className="text-base">Export your data</CardTitle>
           <CardDescription>
-            Download a JSON copy of your profile, experiences, applications, CVs, and interview
-            sessions.
+            Download a JSON copy of your profile, experiences, applications, CVs, and sessions.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -87,14 +333,15 @@ export default function SettingsPage() {
 
       <Card className="border-ur-rose/35">
         <CardHeader>
-          <CardTitle className="text-[var(--ur-rose-text)]">Delete account &amp; all data</CardTitle>
+          <CardTitle className="text-base text-[var(--ur-rose-text)]">
+            Delete account &amp; all data
+          </CardTitle>
           <CardDescription>
-            This permanently deletes your Supabase Auth account, all database records, and all
-            uploaded/exported files. This action cannot be undone.
+            Permanently erases your Auth account, database records, and private files.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          {error && <p className="text-xs text-[var(--ur-rose-text)]">{error}</p>}
+          {deleteError && <p className="text-xs text-[var(--ur-rose-text)]">{deleteError}</p>}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <input
               type="text"
@@ -102,7 +349,7 @@ export default function SettingsPage() {
               onChange={(e) => setConfirmText(e.target.value)}
               placeholder='Type "DELETE" to confirm'
               aria-label="Type DELETE to confirm account deletion"
-              className="h-10 rounded-[10px] border border-ur-border bg-ur-surface px-3 text-sm sm:w-64"
+              className="h-10 rounded-[10px] border border-ur-border bg-ur-canvas px-3 text-sm sm:w-64"
             />
             <Button
               variant="destructive"

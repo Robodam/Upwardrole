@@ -18,10 +18,11 @@ export function SiteFooter() {
             Product
           </p>
           <ul className="space-y-2 text-xs text-ur-slate">
-            <li><Link href="#features" className="hover:text-ur-ink">Features</Link></li>
-            <li><Link href="#how-it-works" className="hover:text-ur-ink">How It Works</Link></li>
-            <li><Link href="#pricing" className="hover:text-ur-ink">Pricing</Link></li>
-            <li><Link href="/templates" className="hover:text-ur-ink">Templates</Link></li>
+            <li><Link href="/#features" className="hover:text-ur-ink">Features</Link></li>
+            <li><Link href="/jobs" className="hover:text-ur-ink">Job Marketplace</Link></li>
+            <li><Link href="/sponsorship" className="hover:text-ur-ink">Sponsorship</Link></li>
+            <li><Link href="/pricing" className="hover:text-ur-ink">Pricing</Link></li>
+            <li><Link href="/resources" className="hover:text-ur-ink">Career Resources</Link></li>
           </ul>
         </div>
 
@@ -42,10 +43,10 @@ export function SiteFooter() {
             Account &amp; Trust
           </p>
           <ul className="space-y-2 text-xs text-ur-slate">
-            <li><Link href="/login" className="hover:text-ur-ink">Sign In</Link></li>
-            <li><Link href="/signup" className="hover:text-ur-ink">Create Account</Link></li>
-            <li><Link href="#privacy" className="hover:text-ur-ink">Privacy &amp; Security</Link></li>
-            <li><Link href="/settings/help" className="hover:text-ur-ink">Help Centre</Link></li>
+            <li><Link href="/about" className="hover:text-ur-ink">About UpwardRole</Link></li>
+            <li><Link href="/contact" className="hover:text-ur-ink">Contact Us</Link></li>
+            <li><Link href="/privacy" className="hover:text-ur-ink">Privacy Policy</Link></li>
+            <li><Link href="/terms" className="hover:text-ur-ink">Terms &amp; Conditions</Link></li>
           </ul>
         </div>
       </div>

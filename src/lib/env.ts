@@ -4,6 +4,8 @@ const publicEnvSchema = z.object({
   NEXT_PUBLIC_APP_URL: z.string().url().default("http://localhost:3000"),
   NEXT_PUBLIC_SUPABASE_URL: z.string().url().optional(),
   NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1).optional(),
+  NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: z.string().min(1).optional(),
+  NEXT_PUBLIC_PAYPAL_CLIENT_ID: z.string().min(1).optional(),
 });
 
 const serverEnvSchema = publicEnvSchema.extend({
@@ -12,6 +14,14 @@ const serverEnvSchema = publicEnvSchema.extend({
   OPENAI_API_KEY: z.string().min(1).optional(),
   AI_MODEL_FAST: z.string().optional(),
   AI_MODEL_QUALITY: z.string().optional(),
+  STRIPE_SECRET_KEY: z.string().min(1).optional(),
+  STRIPE_WEBHOOK_SECRET: z.string().min(1).optional(),
+  PAYPAL_CLIENT_ID: z.string().min(1).optional(),
+  PAYPAL_CLIENT_SECRET: z.string().min(1).optional(),
+  PAYPAL_ENV: z.enum(["sandbox", "live"]).default("sandbox"),
+  RESEND_API_KEY: z.string().min(1).optional(),
+  ALERT_FROM_EMAIL: z.string().default("UpwardRole Alerts <alerts@upwardrole.com>"),
+  CRON_SECRET: z.string().min(1).optional(),
 });
 
 export function getPublicEnv() {
@@ -20,6 +30,10 @@ export function getPublicEnv() {
     NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL || undefined,
     NEXT_PUBLIC_SUPABASE_ANON_KEY:
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || undefined,
+    NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY:
+      process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || undefined,
+    NEXT_PUBLIC_PAYPAL_CLIENT_ID:
+      process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID || undefined,
   });
 }
 
@@ -29,11 +43,24 @@ export function getServerEnv() {
     NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL || undefined,
     NEXT_PUBLIC_SUPABASE_ANON_KEY:
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || undefined,
+    NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY:
+      process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || undefined,
+    NEXT_PUBLIC_PAYPAL_CLIENT_ID:
+      process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID || undefined,
     SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY || undefined,
     GEMINI_API_KEY: process.env.GEMINI_API_KEY || undefined,
     OPENAI_API_KEY: process.env.OPENAI_API_KEY || undefined,
     AI_MODEL_FAST: process.env.AI_MODEL_FAST || undefined,
     AI_MODEL_QUALITY: process.env.AI_MODEL_QUALITY || undefined,
+    STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY || undefined,
+    STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET || undefined,
+    PAYPAL_CLIENT_ID: process.env.PAYPAL_CLIENT_ID || undefined,
+    PAYPAL_CLIENT_SECRET: process.env.PAYPAL_CLIENT_SECRET || undefined,
+    PAYPAL_ENV: process.env.PAYPAL_ENV === "live" ? "live" : "sandbox",
+    RESEND_API_KEY: process.env.RESEND_API_KEY || undefined,
+    ALERT_FROM_EMAIL:
+      process.env.ALERT_FROM_EMAIL || "UpwardRole Alerts <alerts@upwardrole.com>",
+    CRON_SECRET: process.env.CRON_SECRET || undefined,
   });
 }
 
@@ -48,4 +75,12 @@ export function getActiveAiProvider(): "gemini" | "openai" | null {
   if (process.env.GEMINI_API_KEY) return "gemini";
   if (process.env.OPENAI_API_KEY) return "openai";
   return null;
+}
+
+export function getPaymentCapabilities() {
+  return {
+    stripe: Boolean(process.env.STRIPE_SECRET_KEY),
+    paypal: Boolean(process.env.PAYPAL_CLIENT_ID && process.env.PAYPAL_CLIENT_SECRET),
+    resend: Boolean(process.env.RESEND_API_KEY),
+  };
 }
