@@ -338,6 +338,7 @@ export function JobMarketplace() {
                       <Badge variant="forest">
                         {v.salary_currency} {v.salary_min?.toLocaleString() ?? "?"}–
                         {v.salary_max?.toLocaleString() ?? "?"}
+                        {(v.salary_max ?? v.salary_min ?? 0) <= 250 ? "/hr" : ""}
                       </Badge>
                     )}
                     {v.deadline && (

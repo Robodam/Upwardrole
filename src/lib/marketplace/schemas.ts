@@ -16,8 +16,9 @@ export const createVacancySchema = z.object({
   employmentType: z
     .enum(["full_time", "part_time", "contract", "temporary", "internship", "apprenticeship"])
     .default("full_time"),
-  salaryMin: z.number().int().min(0).max(1_000_000).nullable().optional(),
-  salaryMax: z.number().int().min(0).max(1_000_000).nullable().optional(),
+  salaryMin: z.number().min(0).max(1_000_000).nullable().optional(),
+  salaryMax: z.number().min(0).max(1_000_000).nullable().optional(),
+  salaryPeriod: z.enum(["annual", "hourly"]).optional().default("annual"),
   salaryCurrency: z.enum(["GBP", "USD", "EUR", "CAD"]).default("GBP"),
   location: z.string().min(2).max(140),
   region: regionCodeSchema.default("GB"),
@@ -28,7 +29,16 @@ export const createVacancySchema = z.object({
   sponsorshipDeclared: z.enum(["yes", "no", "not_verified", "unknown"]).default("unknown"),
   sponsorshipNote: z.string().max(400).nullable().optional(),
   isSponsoredListing: z.boolean().optional().default(false),
-});
+}).refine(
+  (data) =>
+    data.salaryMin == null ||
+    data.salaryMax == null ||
+    data.salaryMax >= data.salaryMin,
+  {
+    message: "Maximum salary/rate must be greater than or equal to minimum.",
+    path: ["salaryMax"],
+  }
+);
 
 export interface JobMatchBreakdown {
   matchScore: number;

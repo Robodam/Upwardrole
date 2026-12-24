@@ -18,6 +18,7 @@ export default function PostJobPage() {
   const [region, setRegion] = React.useState("GB");
   const [workMode, setWorkMode] = React.useState("hybrid");
   const [employmentType, setEmploymentType] = React.useState("full_time");
+  const [salaryPeriod, setSalaryPeriod] = React.useState<"annual" | "hourly">("annual");
   const [salaryMin, setSalaryMin] = React.useState("");
   const [salaryMax, setSalaryMax] = React.useState("");
   const [skills, setSkills] = React.useState("");
@@ -43,8 +44,9 @@ export default function PostJobPage() {
           region,
           workMode,
           employmentType,
-          salaryMin: salaryMin ? Number(salaryMin) : null,
-          salaryMax: salaryMax ? Number(salaryMax) : null,
+          salaryPeriod,
+          salaryMin: salaryMin.trim() !== "" ? Number(salaryMin) : null,
+          salaryMax: salaryMax.trim() !== "" ? Number(salaryMax) : null,
           requiredSkills: skills
             .split(",")
             .map((s) => s.trim())
@@ -154,18 +156,41 @@ export default function PostJobPage() {
                     <option value="internship">Internship</option>
                     <option value="apprenticeship">Apprenticeship</option>
                   </select>
+                  <select
+                    value={salaryPeriod}
+                    onChange={(e) =>
+                      setSalaryPeriod(e.target.value as "annual" | "hourly")
+                    }
+                    aria-label="Pay period"
+                    className="h-10 rounded-[10px] border border-ur-border bg-ur-canvas px-3 text-sm sm:col-span-2"
+                  >
+                    <option value="annual">Annual salary (GBP / year)</option>
+                    <option value="hourly">Hourly rate (GBP / hour — decimals supported)</option>
+                  </select>
                   <input
                     type="number"
+                    step="0.01"
+                    min="0"
                     value={salaryMin}
                     onChange={(e) => setSalaryMin(e.target.value)}
-                    placeholder="Salary min (GBP)"
+                    placeholder={
+                      salaryPeriod === "hourly"
+                        ? "Min hourly rate (e.g. 11.50)"
+                        : "Salary min (GBP / year)"
+                    }
                     className="h-10 rounded-[10px] border border-ur-border bg-ur-canvas px-3 text-sm"
                   />
                   <input
                     type="number"
+                    step="0.01"
+                    min="0"
                     value={salaryMax}
                     onChange={(e) => setSalaryMax(e.target.value)}
-                    placeholder="Salary max (GBP)"
+                    placeholder={
+                      salaryPeriod === "hourly"
+                        ? "Max hourly rate (e.g. 13.20)"
+                        : "Salary max (GBP / year)"
+                    }
                     className="h-10 rounded-[10px] border border-ur-border bg-ur-canvas px-3 text-sm"
                   />
                 </div>

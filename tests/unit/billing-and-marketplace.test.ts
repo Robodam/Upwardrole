@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { findCatalogItem, formatMoneyMinor } from "@/lib/billing/catalog";
-import { computeDeterministicJobMatch } from "@/lib/marketplace/schemas";
+import {
+  computeDeterministicJobMatch,
+  createVacancySchema,
+} from "@/lib/marketplace/schemas";
 
 describe("Billing Catalog", () => {
   it("resolves monthly/annual plans and add-on credit packs", () => {
@@ -39,5 +42,36 @@ describe("Deterministic Job Match Engine", () => {
     expect(res.matchedSkills).toEqual(["SQL", "SLA Management"]);
     expect(res.missingSkills).toHaveLength(0);
     expect(res.sponsorshipNote).toContain("Verified");
+  });
+});
+
+describe("Vacancy schema validation", () => {
+  it("accepts decimal hourly pay rates and rejects max < min", () => {
+    const hourlyOk = createVacancySchema.safeParse({
+      jobTitle: "Health Care Assistant",
+      companyName: "Assisted Lives",
+      location: "Bradford BD1 3NU",
+      region: "GB",
+      workMode: "onsite",
+      employmentType: "part_time",
+      salaryPeriod: "hourly",
+      salaryMin: 11.5,
+      salaryMax: 13.2,
+      sponsorshipDeclared: "not_verified",
+      jobDescription:
+        "Driving license and access to your own vehicle is essential. Various shift patterns available.",
+    });
+    expect(hourlyOk.success).toBe(true);
+
+    const invertedRange = createVacancySchema.safeParse({
+      jobTitle: "Health Care Assistant",
+      companyName: "Assisted Lives",
+      location: "Bradford BD1 3NU",
+      salaryMin: 15,
+      salaryMax: 11.5,
+      jobDescription:
+        "Driving license and access to your own vehicle is essential. Various shift patterns available.",
+    });
+    expect(invertedRange.success).toBe(false);
   });
 });

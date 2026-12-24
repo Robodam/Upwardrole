@@ -74,15 +74,41 @@ export async function POST(request: Request) {
     const raw = await request.json();
     const parsed = createVacancySchema.safeParse(raw);
     if (!parsed.success) {
-      throw new AppError("VALIDATION_ERROR", "Please check the vacancy fields.", 400, {
-        details: parsed.error.flatten(),
-      });
+      const firstIssue = parsed.error.issues[0];
+      const fieldLabel = firstIssue?.path?.length
+        ? `${String(firstIssue.path.join("."))}: `
+        : "";
+      throw new AppError(
+        "VALIDATION_ERROR",
+        firstIssue
+          ? `${fieldLabel}${firstIssue.message}`
+          : "Please check the vacancy fields.",
+        400,
+        {
+          details: parsed.error.flatten(),
+        }
+      );
     }
 
     const input = parsed.data;
     // Never auto-verify an employer's own declaration — always mark as employer_reported or not_verified
     const sponsorshipStatus =
       input.sponsorshipDeclared === "yes" ? "employer_reported" : "not_verified";
+
+    // Preserve exact decimal hourly rates cleanly in description while storing integer DB bounds
+    const isHourly = input.salaryPeriod === "hourly";
+    const hasDecimalRate =
+      isHourly ||
+      (input.salaryMin != null && !Number.isInteger(input.salaryMin)) ||
+      (input.salaryMax != null && !Number.isInteger(input.salaryMax));
+    const exactRateLine =
+      hasDecimalRate && (input.salaryMin != null || input.salaryMax != null)
+        ? `Pay rate: ${input.salaryCurrency} ${input.salaryMin != null ? input.salaryMin.toFixed(2) : "?"}–${input.salaryMax != null ? input.salaryMax.toFixed(2) : "?"}${isHourly ? " per hour" : ""}`
+        : null;
+    const storedDescription =
+      exactRateLine && !input.jobDescription.includes(exactRateLine)
+        ? `${input.jobDescription.trim()}\n\n${exactRateLine}`
+        : input.jobDescription.trim();
 
     const { data: vacancy, error } = await supabase
       .from("job_vacancies")
@@ -93,15 +119,15 @@ export async function POST(request: Request) {
         company_description: input.companyDescription.trim(),
         company_website: input.companyWebsite?.trim() || null,
         industry: input.industry.trim(),
-        job_description: input.jobDescription.trim(),
+        job_description: storedDescription,
         responsibilities: input.responsibilities,
         required_qualifications: input.requiredQualifications,
         required_experience: input.requiredExperience ?? null,
         required_skills: input.requiredSkills,
         experience_level: input.experienceLevel ?? null,
         employment_type: input.employmentType,
-        salary_min: input.salaryMin ?? null,
-        salary_max: input.salaryMax ?? null,
+        salary_min: input.salaryMin != null ? Math.round(input.salaryMin) : null,
+        salary_max: input.salaryMax != null ? Math.round(input.salaryMax) : null,
         salary_currency: input.salaryCurrency,
         location: input.location.trim(),
         region: input.region,
