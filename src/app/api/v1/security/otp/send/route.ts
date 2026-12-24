@@ -26,7 +26,7 @@ const EXPIRY_MINUTES = 10;
 
 export async function POST(request: Request) {
   try {
-    const { user } = await requireUser();
+    const { user } = await requireUser({ allowPendingMfa: true });
     const raw = await request.json();
     const parsed = sendSchema.safeParse(raw);
     if (!parsed.success) {

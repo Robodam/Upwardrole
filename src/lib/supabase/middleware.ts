@@ -2,6 +2,8 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isSupabaseConfigured } from "@/lib/env";
 
+const SESSION_COOKIE_NAME = "ur_session";
+
 const PROTECTED_PREFIXES = [
   "/overview",
   "/career-profile",
@@ -52,6 +54,7 @@ export async function updateSession(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const { pathname } = request.nextUrl;
+  const hasAppSessionCookie = Boolean(request.cookies.get(SESSION_COOKIE_NAME)?.value);
 
   const isProtected = PROTECTED_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
@@ -65,7 +68,19 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(redirectUrl);
   }
 
-  if (isAuthPage && user) {
+  // Block direct dashboard access when the 10-min HttpOnly session cookie is absent
+  // (either expired due to inactivity OR MFA verification has not been completed).
+  if (isProtected && user && !hasAppSessionCookie) {
+    const redirectUrl = request.nextUrl.clone();
+    redirectUrl.pathname = "/login";
+    redirectUrl.searchParams.set("reason", "session_expired");
+    redirectUrl.searchParams.set("next", pathname);
+    return NextResponse.redirect(redirectUrl);
+  }
+
+  // Only redirect authenticated users away from /login or /signup when they ALSO
+  // possess a valid active app session cookie (prevents loop on expired/pending-MFA sessions).
+  if (isAuthPage && user && hasAppSessionCookie) {
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = "/overview";
     redirectUrl.search = "";

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter, Manrope } from "next/font/google";
 import { Providers } from "@/components/providers";
 import "./globals.css";
@@ -15,6 +15,13 @@ const manrope = Manrope({
   display: "swap",
 });
 
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#174C3C" },
+    { media: "(prefers-color-scheme: dark)", color: "#0F352A" },
+  ],
+};
+
 export const metadata: Metadata = {
   title: {
     default: "UpwardRole — Build your next move",
@@ -22,6 +29,19 @@ export const metadata: Metadata = {
   },
   description:
     "Turn your real experience into tailored, region-aware, ATS-conscious CVs and prepare confidently for interviews.",
+  manifest: "/manifest.webmanifest",
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/icon-16x16.png", sizes: "16x16", type: "image/png" },
+      { url: "/icon-32x32.png", sizes: "32x32", type: "image/png" },
+    ],
+    shortcut: "/favicon.ico",
+    apple: [
+      { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
+  },
 };
 
 const themeInitScript = `

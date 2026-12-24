@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { requireUser } from "@/lib/auth/require-user";
+import { createServerSession } from "@/lib/auth/session";
 import { AppError, jsonError, jsonSuccess } from "@/lib/errors";
 import {
   countRemainingRecoveryCodes,
@@ -19,7 +20,7 @@ const bodySchema = z.object({
 
 export async function POST(request: Request) {
   try {
-    const { supabase, user } = await requireUser();
+    const { supabase, user } = await requireUser({ allowPendingMfa: true });
     const raw = await request.json();
     const parsed = bodySchema.safeParse(raw);
     if (!parsed.success) {
@@ -73,6 +74,11 @@ export async function POST(request: Request) {
     }
 
     await setMfaVerifiedCookie(user.id, "totp");
+    await createServerSession({
+      userId: user.id,
+      mfaVerified: true,
+      request,
+    });
 
     let newRecoveryCodes: string[] | null = null;
     if (parsed.data.purpose === "setup") {

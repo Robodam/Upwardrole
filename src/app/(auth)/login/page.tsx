@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertCircle, Eye, EyeOff, Loader2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, Eye, EyeOff, Loader2 } from "lucide-react";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { OAuthButtons } from "@/components/auth/oauth-buttons";
 import { Button } from "@/components/ui/button";
@@ -25,20 +25,27 @@ function LoginForm() {
       ? nextPath
       : "/overview";
   const callbackError = searchParams.get("error");
+  const reason = searchParams.get("reason");
 
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [showPassword, setShowPassword] = React.useState(false);
+  const [notice, setNotice] = React.useState<string | null>(
+    reason === "signed_out" ? "You have been signed out securely." : null
+  );
   const [error, setError] = React.useState<string | null>(
     callbackError === "auth_callback_failed"
       ? "That sign-in or recovery link could not be completed. Please try again."
-      : null
+      : reason === "session_expired"
+        ? "Your session expired due to inactivity. Please sign in again."
+        : null
   );
   const [loading, setLoading] = React.useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setNotice(null);
 
     if (!email.trim() || !password) {
       setError("Please enter both your email address and password.");
@@ -55,6 +62,23 @@ function LoginForm() {
 
       if (signInError) {
         setError(signInError.message);
+        return;
+      }
+
+      // Check MFA enforcement & issue server-managed HttpOnly 10-min session cookie
+      const sessionRes = await fetch("/api/v1/auth/session", { method: "POST" });
+      const sessionJson = await sessionRes.json().catch(() => null);
+      if (!sessionRes.ok) {
+        setError(
+          sessionJson?.error?.message ??
+            "Could not initialize your session. Please try again."
+        );
+        return;
+      }
+
+      if (sessionJson?.data?.mfaRequired) {
+        router.push(`/mfa-verify?next=${encodeURIComponent(safeNext)}`);
+        router.refresh();
         return;
       }
 
@@ -76,6 +100,12 @@ function LoginForm() {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        {notice && (
+          <div className="flex items-start gap-2 rounded-[10px] border border-ur-emerald/25 bg-[var(--ur-emerald-bg)] p-3 text-xs text-ur-emerald-text">
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{notice}</span>
+          </div>
+        )}
         {error && (
           <div
             role="alert"

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { requireUser } from "@/lib/auth/require-user";
+import { createServerSession } from "@/lib/auth/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { AppError, jsonError, jsonSuccess } from "@/lib/errors";
 import {
@@ -24,7 +25,7 @@ const verifySchema = z.object({
 
 export async function POST(request: Request) {
   try {
-    const { user } = await requireUser();
+    const { user } = await requireUser({ allowPendingMfa: true });
     const raw = await request.json();
     const parsed = verifySchema.safeParse(raw);
     if (!parsed.success) {
@@ -101,6 +102,11 @@ export async function POST(request: Request) {
       .eq("id", challenge.id);
 
     await setMfaVerifiedCookie(user.id, "email");
+    await createServerSession({
+      userId: user.id,
+      mfaVerified: true,
+      request,
+    });
 
     let newRecoveryCodes: string[] | null = null;
     if (purpose === "setup") {

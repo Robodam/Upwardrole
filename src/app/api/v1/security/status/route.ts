@@ -11,7 +11,7 @@ import { maskEmail } from "@/lib/security/mfa-crypto";
 
 export async function GET() {
   try {
-    const { supabase, user } = await requireUser();
+    const { supabase, user } = await requireUser({ allowPendingMfa: true });
     const admin = createAdminClient();
 
     const [settings, factorsRes, remainingRecovery, auditRes, cookieVerified] =

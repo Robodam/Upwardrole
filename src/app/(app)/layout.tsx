@@ -1,6 +1,10 @@
 import { redirect } from "next/navigation";
 import { AppShell, type ShellUser } from "@/components/layout/app-shell";
 import { createClient } from "@/lib/supabase/server";
+import {
+  isMfaEnabledForUser,
+  validateCurrentServerSession,
+} from "@/lib/auth/session";
 import { getSecuritySettings, hasValidMfaCookie } from "@/lib/security/mfa";
 import { REGION_CONFIGS } from "@/lib/regional/regions";
 import { PLAN_QUOTAS } from "@/lib/quotas/plans";
@@ -20,7 +24,7 @@ export default async function AppLayout({
     redirect("/login");
   }
 
-  const [profileRes, subRes, securitySettings, mfaCookieOk, aalRes] =
+  const [profileRes, subRes, securitySettings, mfaCookieOk, aalRes, factorsRes] =
     await Promise.all([
       supabase
         .from("profiles")
@@ -37,15 +41,31 @@ export default async function AppLayout({
       getSecuritySettings(user.id),
       hasValidMfaCookie(user.id),
       supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
+      supabase.auth.mfa.listFactors(),
     ]);
 
-  // Enforce MFA verification only when the user voluntarily enabled MFA
-  if (
-    securitySettings.mfa_enabled &&
-    !mfaCookieOk &&
-    aalRes.data?.currentLevel !== "aal2"
-  ) {
+  const hasVerifiedTotp = (factorsRes.data?.totp ?? []).some(
+    (f) => f.status === "verified"
+  );
+  const mfaEnabled =
+    securitySettings.mfa_enabled ||
+    (await isMfaEnabledForUser(user.id, hasVerifiedTotp));
+
+  // Enforce MFA verification server-side before ANY dashboard page renders
+  if (mfaEnabled && !mfaCookieOk && aalRes.data?.currentLevel !== "aal2") {
     redirect("/mfa-verify?next=/overview");
+  }
+
+  // Enforce server-managed 10-minute inactivity session
+  const sessionCheck = await validateCurrentServerSession(user.id, {
+    requireMfa: true,
+    hasVerifiedTotpFactor: hasVerifiedTotp,
+  });
+  if (!sessionCheck.valid && sessionCheck.reason !== "table_missing") {
+    if (sessionCheck.reason === "mfa_required") {
+      redirect("/mfa-verify?next=/overview");
+    }
+    redirect("/login?reason=session_expired");
   }
 
   const regionCode = (profileRes.data?.default_target_region ?? "GB") as RegionCode;

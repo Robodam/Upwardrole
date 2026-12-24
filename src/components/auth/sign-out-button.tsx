@@ -3,7 +3,6 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
 
 export function SignOutButton() {
   const router = useRouter();
@@ -12,9 +11,23 @@ export function SignOutButton() {
   async function handleSignOut() {
     setLoading(true);
     try {
-      const supabase = createClient();
-      await supabase.auth.signOut();
-      router.push("/login");
+      // Broadcast logout across open tabs immediately
+      try {
+        if (typeof window !== "undefined" && "BroadcastChannel" in window) {
+          const ch = new BroadcastChannel("upwardrole-session-sync");
+          ch.postMessage({ type: "logout", reason: "signed_out" });
+          ch.close();
+        }
+        window.localStorage.setItem(
+          "upwardrole-logout-event",
+          JSON.stringify({ reason: "signed_out", at: Date.now() })
+        );
+      } catch {
+        // Ignore broadcast errors
+      }
+
+      await fetch("/api/v1/auth/logout", { method: "POST" });
+      router.replace("/login?reason=signed_out");
       router.refresh();
     } finally {
       setLoading(false);

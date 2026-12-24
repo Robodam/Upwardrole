@@ -20,6 +20,7 @@ import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { PRIMARY_NAV, SECONDARY_NAV } from "@/components/layout/nav-config";
 import { AiCoachPanel } from "@/components/assistant/ai-coach-panel";
 import { SignOutButton } from "@/components/auth/sign-out-button";
+import { SessionInactivityMonitor } from "@/components/auth/session-inactivity-monitor";
 import {
   WelcomeAndTour,
   type OnboardingTourState,
@@ -480,6 +481,7 @@ export function AppShell({
           open={mfaInviteOpen}
           onDismiss={() => setMfaInviteOpen(false)}
         />
+        <SessionInactivityMonitor />
       </div>
     </div>
   );

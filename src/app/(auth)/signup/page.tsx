@@ -62,6 +62,7 @@ export default function SignupPage() {
       }
 
       if (data.session) {
+        await fetch("/api/v1/auth/session", { method: "POST" });
         router.push("/onboarding");
         router.refresh();
         return;
