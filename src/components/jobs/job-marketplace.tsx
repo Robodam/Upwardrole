@@ -10,6 +10,7 @@ import {
   ExternalLink,
   Loader2,
   MapPin,
+  Pencil,
   Plus,
   Search,
   ShieldAlert,
@@ -49,6 +50,7 @@ interface Vacancy {
   external_apply_url: string | null;
   sponsorship_status: string;
   is_sponsored_listing: boolean;
+  canEdit?: boolean;
 }
 
 interface MatchResult {
@@ -299,13 +301,13 @@ export function JobMarketplace() {
                 className="flex flex-col transition-all hover:border-ur-emerald/45"
               >
                 <CardHeader className="pb-3">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="space-y-1">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5">
                         {v.is_sponsored_listing && <Badge variant="lime">Sponsored</Badge>}
                         <SponsorshipBadge status={v.sponsorship_status} />
                       </div>
-                      <CardTitle className="text-base">{v.job_title}</CardTitle>
+                      <CardTitle className="line-clamp-2 text-base">{v.job_title}</CardTitle>
                       <CardDescription className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                         <span className="inline-flex items-center gap-1">
                           <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -317,18 +319,34 @@ export function JobMarketplace() {
                         </span>
                       </CardDescription>
                     </div>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      className="h-8 w-8 shrink-0"
-                      aria-label={isSaved ? "Remove saved job" : "Save job"}
-                      onClick={() => toggleSave(v.id)}
-                    >
-                      <Bookmark
-                        className={`h-4 w-4 ${isSaved ? "fill-ur-forest text-ur-forest" : "text-ur-slate"}`}
-                        aria-hidden="true"
-                      />
-                    </Button>
+                    <div className="flex shrink-0 items-center gap-1">
+                      {v.canEdit && (
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-8 w-8 text-ur-slate hover:text-ur-ink"
+                          aria-label="Edit your posted vacancy"
+                          title="Edit vacancy"
+                          asChild
+                        >
+                          <Link href={`/jobs/${v.id}/edit`}>
+                            <Pencil className="h-4 w-4" aria-hidden="true" />
+                          </Link>
+                        </Button>
+                      )}
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="h-8 w-8"
+                        aria-label={isSaved ? "Remove saved job" : "Save job"}
+                        onClick={() => toggleSave(v.id)}
+                      >
+                        <Bookmark
+                          className={`h-4 w-4 ${isSaved ? "fill-ur-forest text-ur-forest" : "text-ur-slate"}`}
+                          aria-hidden="true"
+                        />
+                      </Button>
+                    </div>
                   </div>
                 </CardHeader>
                 <CardContent className="mt-auto space-y-3 pt-0">
@@ -408,14 +426,24 @@ export function JobMarketplace() {
                   {selected.company_name} · {selected.location} ({selected.work_mode})
                 </p>
               </div>
-              <Button
-                size="icon"
-                variant="ghost"
-                aria-label="Close vacancy details"
-                onClick={() => setSelected(null)}
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </Button>
+              <div className="flex shrink-0 items-center gap-1">
+                {selected.canEdit && (
+                  <Button size="sm" variant="outline" asChild>
+                    <Link href={`/jobs/${selected.id}/edit`}>
+                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                      Edit
+                    </Link>
+                  </Button>
+                )}
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  aria-label="Close vacancy details"
+                  onClick={() => setSelected(null)}
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </div>
             </div>
 
             <div className="flex-1 space-y-5 overflow-y-auto p-5 text-sm">

@@ -62,7 +62,15 @@ export async function GET(request: Request) {
       savedIds = (saved ?? []).map((s) => s.vacancy_id);
     }
 
-    return jsonSuccess({ vacancies: vacancies ?? [], savedIds });
+    const safeVacancies = (vacancies ?? []).map((v) => {
+      const { posted_by_user_id, ...rest } = v as Record<string, unknown>;
+      return {
+        ...rest,
+        canEdit: Boolean(user && posted_by_user_id === user.id),
+      };
+    });
+
+    return jsonSuccess({ vacancies: safeVacancies, savedIds });
   } catch (err) {
     return jsonError(err);
   }
