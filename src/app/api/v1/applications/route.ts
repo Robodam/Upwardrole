@@ -6,6 +6,7 @@ import {
   regionCodeSchema,
 } from "@/lib/applications/schemas";
 import { computeJdHash } from "@/lib/applications/hash";
+import { assertFeatureAccess } from "@/lib/entitlements/service";
 
 export async function GET(request: Request) {
   try {
@@ -60,6 +61,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const { supabase, user } = await requireUser();
+    await assertFeatureAccess(user.id, "active_applications");
     const raw = await request.json();
     const parsed = createApplicationSchema.safeParse(raw);
 

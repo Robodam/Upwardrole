@@ -6,6 +6,7 @@ import { renderResumeToPdfBuffer } from "@/lib/documents/pdf/render-pdf";
 import { renderResumeToDocxBuffer } from "@/lib/documents/docx/render-docx";
 import { resolveRegionConfig } from "@/lib/regional/regions";
 import { exportResumeSchema } from "@/lib/resume/schemas";
+import { assertFeatureAccess } from "@/lib/entitlements/service";
 import type { RegionCode } from "@/types/domain";
 
 export const maxDuration = 60;
@@ -36,6 +37,9 @@ export async function POST(
     const raw = await request.json().catch(() => ({}));
     const parsed = exportResumeSchema.safeParse(raw);
     const format = parsed.success ? parsed.data.format : "pdf";
+    if (format === "docx") {
+      await assertFeatureAccess(user.id, "docx_export");
+    }
 
     const { data: resume } = await supabase
       .from("resumes")

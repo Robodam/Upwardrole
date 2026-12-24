@@ -22,6 +22,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { ProgressBar } from "@/components/motion/motion-primitives";
 import {
   ADDON_CATALOG,
   BILLING_PLANS,
@@ -31,6 +32,45 @@ import {
   type BillingInterval,
   type SupportedCurrency,
 } from "@/lib/billing/catalog";
+
+interface UsageMeter {
+  key: string;
+  label: string;
+  enabled: boolean;
+  limit: number | null;
+  resetPeriod: string;
+  used: number;
+  remaining: number | null;
+}
+
+interface EntitlementSnapshot {
+  tier: string;
+  effectiveTier: string;
+  status: string;
+  meters: UsageMeter[];
+}
+
+const COMPARISON_ROWS: Array<{
+  label: string;
+  free: string;
+  pro: string;
+  premium: string;
+}> = [
+  { label: "Reusable Career Profile", free: "Included", pro: "Included", premium: "Included" },
+  { label: "Active job applications", free: "1", pro: "100", premium: "Unlimited" },
+  { label: "CV versions per application", free: "1", pro: "Unlimited", premium: "Unlimited" },
+  { label: "AI CV generations / month", free: "2", pro: "25", premium: "75" },
+  { label: "AI Coach messages / day", free: "15", pro: "150", premium: "500" },
+  { label: "AI section rewrites / day", free: "10", pro: "100", premium: "300" },
+  { label: "Semantic ATS deep checks / day", free: "5", pro: "50", premium: "150" },
+  { label: "TrustCheck audits / day", free: "3", pro: "30", premium: "100" },
+  { label: "Mock interview sessions / month", free: "1 (max 5 Qs)", pro: "15 (max 12 Qs)", premium: "50 (max 15 Qs)" },
+  { label: "Saved marketplace jobs", free: "5", pro: "100", premium: "Unlimited" },
+  { label: "Job alert profiles", free: "1 (Daily/Weekly)", pro: "10 (Daily/Weekly)", premium: "Unlimited (+ Instant)" },
+  { label: "ATS-conscious PDF export", free: "Included", pro: "Included", premium: "Included" },
+  { label: "Semantic DOCX export", free: "—", pro: "Included", premium: "Included" },
+  { label: "All 5 ATS-conscious templates", free: "Core set", pro: "All 5", premium: "All 5" },
+];
 
 interface BillingOverview {
   subscription: {
@@ -77,6 +117,7 @@ export function BillingDashboard() {
   const [currency, setCurrency] = React.useState<SupportedCurrency>("GBP");
   const [saveMethod, setSaveMethod] = React.useState(true);
   const [overview, setOverview] = React.useState<BillingOverview | null>(null);
+  const [entitlements, setEntitlements] = React.useState<EntitlementSnapshot | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [busyCode, setBusyCode] = React.useState<string | null>(null);
   const [notice, setNotice] = React.useState<string | null>(
@@ -91,9 +132,18 @@ export function BillingDashboard() {
   const loadOverview = React.useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/v1/billing/overview");
-      const json = await res.json();
-      if (res.ok) setOverview(json.data);
+      const [ovRes, entRes] = await Promise.all([
+        fetch("/api/v1/billing/overview"),
+        fetch("/api/v1/billing/entitlements"),
+      ]);
+      if (ovRes.ok) {
+        const json = await ovRes.json();
+        setOverview(json.data);
+      }
+      if (entRes.ok) {
+        const json = await entRes.json();
+        setEntitlements(json.data);
+      }
     } finally {
       setLoading(false);
     }
@@ -194,6 +244,38 @@ export function BillingDashboard() {
     loadOverview();
   }
 
+  async function changePlan(targetPlan: "free" | "pro" | "premium") {
+    setError(null);
+    if (
+      targetPlan === "free" &&
+      !window.confirm(
+        "Schedule a downgrade to Free at the end of your current billing period? Your CVs, profiles, and applications will NOT be deleted."
+      )
+    ) {
+      return;
+    }
+    setBusyCode(`change-${targetPlan}`);
+    try {
+      const res = await fetch("/api/v1/billing/change-plan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ targetPlan, interval }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error?.message ?? "Could not change plan.");
+      if (json.data?.requiresCheckout && json.data?.productCode) {
+        await checkoutStripe(json.data.productCode);
+        return;
+      }
+      setNotice(json.data?.message ?? "Plan updated.");
+      loadOverview();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Plan change failed.");
+    } finally {
+      setBusyCode(null);
+    }
+  }
+
   async function removeSavedMethod(methodId: string) {
     await fetch("/api/v1/billing/overview", {
       method: "DELETE",
@@ -259,6 +341,50 @@ export function BillingDashboard() {
           </div>
         </CardHeader>
       </Card>
+
+      {/* Current Usage Allowances */}
+      {entitlements && entitlements.meters.length > 0 && (
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">Your live usage allowances</CardTitle>
+            <CardDescription>
+              Enforced automatically on the server for your{" "}
+              <strong className="text-ur-ink uppercase">{entitlements.effectiveTier}</strong> plan.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {entitlements.meters.map((m) => {
+              const pct =
+                m.limit === null || m.limit === 0
+                  ? 0
+                  : Math.min(100, Math.round((m.used / m.limit) * 100));
+              return (
+                <div
+                  key={m.key}
+                  className="space-y-1.5 rounded-xl border border-ur-border bg-ur-canvas p-3"
+                >
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-medium text-ur-ink">{m.label}</span>
+                    <span className="font-semibold text-ur-slate">
+                      {m.limit === null ? `${m.used} / ∞` : `${m.used} / ${m.limit}`}
+                    </span>
+                  </div>
+                  {m.limit !== null && <ProgressBar value={pct} />}
+                  <p className="text-[11px] text-ur-slate">
+                    {m.resetPeriod === "daily"
+                      ? "Resets daily (UTC)"
+                      : m.resetPeriod === "monthly"
+                        ? "Resets monthly"
+                        : m.limit === null
+                          ? "Unlimited on your plan"
+                          : `${m.remaining ?? 0} remaining`}
+                  </p>
+                </div>
+              );
+            })}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Gateway configuration indicator */}
       {!loading && overview && (!overview.capabilities.stripe || !overview.capabilities.paypal) && (
@@ -364,33 +490,66 @@ export function BillingDashboard() {
                   ))}
                 </ul>
 
-                {plan.id !== "free" && (
-                  <div className="space-y-2 pt-1">
-                    <Button
-                      size="sm"
-                      className="w-full"
-                      disabled={busyCode !== null}
-                      onClick={() => checkoutStripe(code)}
-                    >
-                      {busyCode === `stripe-${code}` ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                      ) : (
-                        <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
-                      )}
-                      Pay with Stripe (Card / Wallets)
-                    </Button>
+                {plan.id === "free" && activeTier !== "free" && !sub?.cancel_at_period_end && (
+                  <div className="pt-1">
                     <Button
                       size="sm"
                       variant="outline"
                       className="w-full"
                       disabled={busyCode !== null}
-                      onClick={() => checkoutPayPal(code)}
+                      onClick={() => changePlan("free")}
                     >
-                      {busyCode === `paypal-${code}` && (
+                      {busyCode === "change-free" && (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                       )}
-                      Pay with PayPal
+                      Downgrade to Free at period end
                     </Button>
+                  </div>
+                )}
+
+                {plan.id !== "free" && !isCurrent && (
+                  <div className="space-y-2 pt-1">
+                    {sub?.provider === "stripe" && activeTier !== "free" ? (
+                      <Button
+                        size="sm"
+                        className="w-full"
+                        disabled={busyCode !== null}
+                        onClick={() => changePlan(plan.id)}
+                      >
+                        {busyCode === `change-${plan.id}` && (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                        )}
+                        Switch to {plan.name} ({interval})
+                      </Button>
+                    ) : (
+                      <>
+                        <Button
+                          size="sm"
+                          className="w-full"
+                          disabled={busyCode !== null}
+                          onClick={() => checkoutStripe(code)}
+                        >
+                          {busyCode === `stripe-${code}` ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                          ) : (
+                            <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
+                          )}
+                          Pay with Stripe (Card / Wallets)
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="w-full"
+                          disabled={busyCode !== null}
+                          onClick={() => checkoutPayPal(code)}
+                        >
+                          {busyCode === `paypal-${code}` && (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                          )}
+                          Pay with PayPal
+                        </Button>
+                      </>
+                    )}
                   </div>
                 )}
               </CardContent>
@@ -398,6 +557,39 @@ export function BillingDashboard() {
           );
         })}
       </div>
+
+      {/* Side-by-side Feature Comparison Table */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Side-by-side plan comparison</CardTitle>
+          <CardDescription>
+            Every restriction and usage allowance is verified server-side. Prices shown in GBP
+            (converted automatically for USD, EUR, CAD at checkout).
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="overflow-x-auto p-0">
+          <table className="w-full min-w-[540px] text-left text-xs">
+            <thead>
+              <tr className="border-y border-ur-border bg-ur-canvas text-ur-slate">
+                <th className="px-6 py-3 font-semibold">Feature / Allowance</th>
+                <th className="px-4 py-3 font-semibold">Free</th>
+                <th className="px-4 py-3 font-semibold text-ur-forest">Pro</th>
+                <th className="px-4 py-3 font-semibold">Premium</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-ur-border">
+              {COMPARISON_ROWS.map((row) => (
+                <tr key={row.label} className="hover:bg-ur-canvas/60">
+                  <td className="px-6 py-2.5 font-medium text-ur-ink">{row.label}</td>
+                  <td className="px-4 py-2.5 text-ur-slate">{row.free}</td>
+                  <td className="px-4 py-2.5 font-medium text-ur-ink">{row.pro}</td>
+                  <td className="px-4 py-2.5 text-ur-ink">{row.premium}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </CardContent>
+      </Card>
 
       {/* Add-on Revenue Streams */}
       <div className="space-y-3">

@@ -7,6 +7,7 @@ import {
   AlertCircle,
   Bell,
   CheckCircle2,
+  Compass,
   CreditCard,
   Download,
   Eye,
@@ -14,6 +15,7 @@ import {
   Loader2,
   Lock,
   Mail,
+  ShieldCheck,
   Trash2,
 } from "lucide-react";
 import { WorkspaceHeader } from "@/components/layout/placeholder-workspace";
@@ -149,18 +151,34 @@ export default function SettingsPage() {
       />
 
       {/* Quick Settings Navigation Cards */}
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
-          <CardContent className="flex items-center justify-between gap-3 p-5">
+          <CardContent className="flex items-center justify-between gap-3 p-4">
             <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--ur-accent-bg)] text-[var(--ur-accent-fg)]">
-                <CreditCard className="h-5 w-5" aria-hidden="true" />
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--ur-accent-bg)] text-[var(--ur-accent-fg)]">
+                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div>
+                <p className="font-display text-sm font-semibold text-ur-ink">Security &amp; MFA</p>
+                <p className="text-[11px] text-ur-slate">Authenticator, Email &amp; recovery</p>
+              </div>
+            </div>
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/settings/security">Open</Link>
+            </Button>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="flex items-center justify-between gap-3 p-4">
+            <div className="flex items-center gap-3">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--ur-accent-bg)] text-[var(--ur-accent-fg)]">
+                <CreditCard className="h-4 w-4" aria-hidden="true" />
               </span>
               <div>
                 <p className="font-display text-sm font-semibold text-ur-ink">
-                  Billing &amp; Payments
+                  Billing &amp; Plans
                 </p>
-                <p className="text-xs text-ur-slate">Stripe, PayPal, plans &amp; AI credits</p>
+                <p className="text-[11px] text-ur-slate">Usage, invoices &amp; upgrades</p>
               </div>
             </div>
             <Button variant="outline" size="sm" asChild>
@@ -169,18 +187,38 @@ export default function SettingsPage() {
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="flex items-center justify-between gap-3 p-5">
+          <CardContent className="flex items-center justify-between gap-3 p-4">
             <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--ur-accent-bg)] text-[var(--ur-accent-fg)]">
-                <Bell className="h-5 w-5" aria-hidden="true" />
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--ur-accent-bg)] text-[var(--ur-accent-fg)]">
+                <Bell className="h-4 w-4" aria-hidden="true" />
               </span>
               <div>
                 <p className="font-display text-sm font-semibold text-ur-ink">Job Alerts</p>
-                <p className="text-xs text-ur-slate">Email frequency &amp; sponsorship alerts</p>
+                <p className="text-[11px] text-ur-slate">Email frequency &amp; sponsors</p>
               </div>
             </div>
             <Button variant="outline" size="sm" asChild>
               <Link href="/settings/alerts">Configure</Link>
+            </Button>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="flex items-center justify-between gap-3 p-4">
+            <div className="flex items-center gap-3">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--ur-accent-bg)] text-[var(--ur-accent-fg)]">
+                <Compass className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div>
+                <p className="font-display text-sm font-semibold text-ur-ink">Guided Tour</p>
+                <p className="text-[11px] text-ur-slate">Replay the 10-step walkthrough</p>
+              </div>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => window.dispatchEvent(new Event("upwardrole:start-tour"))}
+            >
+              Replay
             </Button>
           </CardContent>
         </Card>

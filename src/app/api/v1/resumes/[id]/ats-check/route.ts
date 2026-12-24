@@ -9,6 +9,7 @@ import {
 } from "@/lib/documents/ast";
 import { resolveRegionConfig } from "@/lib/regional/regions";
 import { semanticAtsOutputSchema } from "@/lib/resume/schemas";
+import { assertFeatureAccess, recordFeatureUsage } from "@/lib/entitlements/service";
 import type { RegionCode } from "@/types/domain";
 
 export const maxDuration = 60;
@@ -32,6 +33,9 @@ export async function POST(
     const raw = await request.json().catch(() => ({}));
     const body = atsBodySchema.safeParse(raw);
     const includeSemantic = body.success ? body.data.includeSemantic : false;
+    if (includeSemantic) {
+      await assertFeatureAccess(user.id, "ats_semantic_checks");
+    }
 
     const { data: resume } = await supabase
       .from("resumes")
@@ -151,6 +155,7 @@ Return ONLY JSON: { "requirementScore": 0-100, "recommendations": [{ "title": ".
       requirementScore = semantic.requirementScore;
       recommendations = [...recommendations, ...semantic.recommendations];
       scoringMode = "hybrid";
+      await recordFeatureUsage(user.id, "ats_semantic_checks");
     }
 
     const overallEstimate =

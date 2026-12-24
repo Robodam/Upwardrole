@@ -5,6 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  ArrowUpRight,
+  Crown,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
@@ -18,8 +20,14 @@ import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { PRIMARY_NAV, SECONDARY_NAV } from "@/components/layout/nav-config";
 import { AiCoachPanel } from "@/components/assistant/ai-coach-panel";
 import { SignOutButton } from "@/components/auth/sign-out-button";
+import {
+  WelcomeAndTour,
+  type OnboardingTourState,
+} from "@/components/onboarding/welcome-and-tour";
+import { MfaInviteModal } from "@/components/security/mfa-invite-modal";
 import { UR_EASE } from "@/components/motion/motion-primitives";
 import { useUiStore } from "@/lib/stores/ui-store";
+import type { PlanTier } from "@/types/domain";
 import { cn } from "@/lib/utils";
 
 export interface ShellUser {
@@ -27,6 +35,7 @@ export interface ShellUser {
   email: string;
   regionLabel: string;
   planLabel: string;
+  planTier?: PlanTier;
 }
 
 function getInitials(name: string, email: string): string {
@@ -122,6 +131,7 @@ function SidebarContent({
               key={item.href}
               href={item.href}
               onClick={onNavigate}
+              data-tour={item.tourId}
               title={collapsed ? item.label : undefined}
               className={cn(
                 "relative flex items-center gap-2.5 rounded-[10px] px-2.5 py-1.5 text-[13px] font-medium transition-colors duration-150",
@@ -159,6 +169,7 @@ function SidebarContent({
                 key={item.href}
                 href={item.href}
                 onClick={onNavigate}
+                data-tour={item.tourId}
                 title={collapsed ? item.label : undefined}
                 className={cn(
                   "flex items-center gap-2.5 rounded-[10px] px-2.5 py-1.5 text-[13px] font-medium transition-colors duration-150",
@@ -177,10 +188,75 @@ function SidebarContent({
         </div>
       </nav>
 
-      <div className="mt-auto shrink-0 border-t border-ur-border px-1 pt-2">
+      <div className="mt-auto shrink-0 space-y-2 border-t border-ur-border px-1 pt-2.5">
+        {/* Adaptive Upgrade Plan / Manage Subscription element */}
+        <div data-tour="sidebar-upgrade">
+          {collapsed ? (
+            <Link
+              href="/settings/billing"
+              onClick={onNavigate}
+              title={
+                user?.planTier === "premium"
+                  ? "Manage Subscription"
+                  : user?.planTier === "pro"
+                    ? "Explore Premium"
+                    : "Upgrade Plan"
+              }
+              className={cn(
+                "mx-auto flex h-9 w-9 items-center justify-center rounded-xl transition-transform hover:-translate-y-0.5",
+                user?.planTier === "premium"
+                  ? "border border-ur-emerald/35 bg-[var(--ur-emerald-bg)] text-ur-emerald-text"
+                  : "bg-gradient-to-br from-ur-forest to-ur-emerald text-white shadow-sm"
+              )}
+            >
+              {user?.planTier === "premium" ? (
+                <Crown className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Sparkles className="h-4 w-4" aria-hidden="true" />
+              )}
+            </Link>
+          ) : user?.planTier === "premium" ? (
+            <Link
+              href="/settings/billing"
+              onClick={onNavigate}
+              className="flex items-center justify-between rounded-xl border border-ur-emerald/30 bg-[var(--ur-emerald-bg)] px-3 py-2 text-xs font-medium text-ur-emerald-text transition-colors hover:border-ur-emerald/55"
+            >
+              <span className="flex items-center gap-2">
+                <Crown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>You&apos;re on Premium</span>
+              </span>
+              <span className="text-[11px] opacity-80">Manage</span>
+            </Link>
+          ) : (
+            <div className="overflow-hidden rounded-xl bg-gradient-to-br from-[#174C3C] via-[#1b5a46] to-[#2F8F6B] p-3 text-white shadow-sm">
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-ur-lime">
+                <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span>
+                  {user?.planTier === "pro"
+                    ? "Unlock UpwardRole Premium"
+                    : "Unlock UpwardRole Pro"}
+                </span>
+              </div>
+              <p className="mt-1 text-[11px] leading-snug text-white/80">
+                {user?.planTier === "pro"
+                  ? "Instant alerts, expanded AI credits & unlimited apps."
+                  : "All 5 templates, DOCX export, AI rewrites & job alerts."}
+              </p>
+              <Link
+                href="/settings/billing"
+                onClick={onNavigate}
+                className="mt-2.5 inline-flex w-full items-center justify-center gap-1 rounded-lg bg-ur-lime px-2.5 py-1.5 text-[11px] font-bold text-[#17251F] transition-all hover:bg-[#b8df90] active:scale-[0.98]"
+              >
+                {user?.planTier === "pro" ? "Explore Premium" : "Upgrade Plan"}
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+          )}
+        </div>
+
         <div
           className={cn(
-            "flex items-center gap-2 rounded-[10px] px-1 py-1.5",
+            "flex items-center gap-2 rounded-[10px] px-1 py-1",
             collapsed && "flex-col justify-center gap-1"
           )}
         >
@@ -205,9 +281,13 @@ function SidebarContent({
 
 export function AppShell({
   user,
+  onboardingState,
+  showMfaInvite = false,
   children,
 }: {
   user?: ShellUser;
+  onboardingState?: OnboardingTourState;
+  showMfaInvite?: boolean;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -216,6 +296,21 @@ export function AppShell({
   const toggleAssistant = useUiStore((s) => s.toggleAssistant);
   const assistantOpen = useUiStore((s) => s.assistantOpen);
   const [sidebarCollapsed, setSidebarCollapsed] = React.useState(false);
+  const [mfaInviteOpen, setMfaInviteOpen] = React.useState(false);
+  const [welcomeComplete, setWelcomeComplete] = React.useState(
+    Boolean(
+      onboardingState?.welcomeSeenAt ||
+        onboardingState?.tourCompletedAt ||
+        onboardingState?.tourDismissedAt
+    )
+  );
+
+  // Show optional MFA invitation once, politely after welcome/tour isn't blocking
+  React.useEffect(() => {
+    if (!showMfaInvite || !welcomeComplete) return;
+    const timer = window.setTimeout(() => setMfaInviteOpen(true), 1200);
+    return () => window.clearTimeout(timer);
+  }, [showMfaInvite, welcomeComplete]);
 
   React.useEffect(() => {
     try {
@@ -374,6 +469,17 @@ export function AppShell({
           </motion.div>
         </main>
         <AiCoachPanel />
+        {onboardingState && (
+          <WelcomeAndTour
+            initialState={onboardingState}
+            userName={user?.fullName?.split(" ")[0]}
+            onFinishedOrDismissed={() => setWelcomeComplete(true)}
+          />
+        )}
+        <MfaInviteModal
+          open={mfaInviteOpen}
+          onDismiss={() => setMfaInviteOpen(false)}
+        />
       </div>
     </div>
   );

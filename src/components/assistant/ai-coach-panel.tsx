@@ -339,7 +339,7 @@ export function AiCoachPanel() {
   return (
     <>
       {/* Always-visible fixed floating launcher button (stays static while scrolling) */}
-      <div className="fixed right-5 bottom-5 z-40">
+      <div className="fixed right-5 bottom-5 z-40" data-tour="ai-coach-launcher">
         <Button
           onClick={toggleAssistant}
           aria-expanded={assistantOpen}

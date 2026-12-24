@@ -24,6 +24,11 @@ const patchProfileSchema = z.object({
   onboardingStep: z.number().int().min(0).max(10).optional(),
   aiProcessingConsent: z.boolean().optional(),
   marketingOptIn: z.boolean().optional(),
+  welcomeSeenAt: z.string().datetime().nullable().optional(),
+  tourCompletedAt: z.string().datetime().nullable().optional(),
+  tourDismissedAt: z.string().datetime().nullable().optional(),
+  tourCurrentStep: z.number().int().min(0).max(20).optional(),
+  tourPaused: z.boolean().optional(),
 });
 
 export async function GET() {
@@ -76,6 +81,11 @@ export async function PATCH(request: Request) {
     if (input.aiProcessingConsent) {
       update.ai_processing_consent_at = new Date().toISOString();
     }
+    if (input.welcomeSeenAt !== undefined) update.welcome_seen_at = input.welcomeSeenAt;
+    if (input.tourCompletedAt !== undefined) update.tour_completed_at = input.tourCompletedAt;
+    if (input.tourDismissedAt !== undefined) update.tour_dismissed_at = input.tourDismissedAt;
+    if (input.tourCurrentStep !== undefined) update.tour_current_step = input.tourCurrentStep;
+    if (input.tourPaused !== undefined) update.tour_paused = input.tourPaused;
 
     const { data, error } = await supabase
       .from("profiles")

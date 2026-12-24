@@ -11,6 +11,7 @@ import {
   getNextResumeVersion,
   loadConfirmedProfileForResume,
 } from "@/lib/resume/server-helpers";
+import { assertFeatureAccess } from "@/lib/entitlements/service";
 import type { RegionCode } from "@/types/domain";
 
 const uuidSchema = z.string().uuid();
@@ -48,6 +49,9 @@ export async function POST(
       app.region_overrides ?? undefined
     );
     const versionNumber = await getNextResumeVersion(supabase, user.id, applicationId);
+    await assertFeatureAccess(user.id, "resume_versions_per_app", {
+      currentCountOverride: versionNumber - 1,
+    });
     const templateId =
       parsed.data.templateId ?? regionConfig.recommendedTemplates[0] ?? "corporate_ats";
     const title =

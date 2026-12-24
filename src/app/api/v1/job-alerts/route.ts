@@ -2,6 +2,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth/require-user";
 import { AppError, jsonError, jsonSuccess } from "@/lib/errors";
 import { experienceLevelSchema } from "@/lib/applications/schemas";
+import { assertFeatureAccess } from "@/lib/entitlements/service";
 
 const createAlertSchema = z.object({
   name: z.string().min(2).max(120),
@@ -53,6 +54,10 @@ export async function POST(request: Request) {
     }
 
     const d = parsed.data;
+    await assertFeatureAccess(user.id, "job_alerts");
+    if (d.frequency === "instant") {
+      await assertFeatureAccess(user.id, "instant_job_alerts");
+    }
     const { data, error } = await supabase
       .from("job_alerts")
       .insert({

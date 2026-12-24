@@ -5,6 +5,7 @@ import { runStructuredWorkflow } from "@/lib/ai/client";
 import { rewriteProposalSchema } from "@/lib/ai/schemas";
 import { detectUngroundedMetrics } from "@/lib/ai/validator";
 import { aiSectionActionSchema } from "@/lib/resume/schemas";
+import { assertFeatureAccess, recordFeatureUsage } from "@/lib/entitlements/service";
 
 export const maxDuration = 60;
 
@@ -30,6 +31,7 @@ export async function POST(
     }
 
     const { supabase, user } = await requireUser();
+    await assertFeatureAccess(user.id, "ai_section_actions");
     const raw = await request.json();
     const parsed = aiSectionActionSchema.safeParse(raw);
     if (!parsed.success) {
@@ -73,6 +75,8 @@ CRITICAL RULES:
     const ungroundedMetrics = detectUngroundedMetrics(proposal.proposed, [
       parsed.data.targetText,
     ]);
+
+    await recordFeatureUsage(user.id, "ai_section_actions");
 
     return jsonSuccess({
       proposal: {

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/auth/require-user";
 import { AppError, jsonError } from "@/lib/errors";
 import { getAiClient, getModelForTier } from "@/lib/ai/client";
+import { assertFeatureAccess, recordFeatureUsage } from "@/lib/entitlements/service";
 
 export const maxDuration = 60;
 
@@ -30,6 +31,7 @@ export async function POST(
     }
 
     const { supabase, user } = await requireUser();
+    await assertFeatureAccess(user.id, "ai_assistant_messages");
     const raw = await request.json();
     const parsed = messageBodySchema.safeParse(raw);
     if (!parsed.success) {
@@ -160,6 +162,8 @@ Guidelines:
               })
               .eq("id", conversationId)
               .eq("user_id", user.id);
+
+            await recordFeatureUsage(user.id, "ai_assistant_messages");
           }
 
           controller.enqueue(encoder.encode(`data: [DONE]\n\n`));

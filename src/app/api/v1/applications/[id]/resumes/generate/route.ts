@@ -14,6 +14,7 @@ import {
   getNextResumeVersion,
   loadConfirmedProfileForResume,
 } from "@/lib/resume/server-helpers";
+import { assertFeatureAccess, recordFeatureUsage } from "@/lib/entitlements/service";
 import type { RegionCode } from "@/types/domain";
 
 export const maxDuration = 60;
@@ -55,6 +56,7 @@ export async function POST(
     const requestedTemplateId = bodyOpts.success ? bodyOpts.data.templateId : undefined;
 
     const { supabase, user } = await requireUser();
+    await assertFeatureAccess(user.id, "resume_generations");
 
     const { data: app } = await supabase
       .from("applications")
@@ -206,6 +208,8 @@ export async function POST(
       .update({ status: "resume_in_progress", last_activity_at: new Date().toISOString() })
       .eq("id", applicationId)
       .eq("user_id", user.id);
+
+    await recordFeatureUsage(user.id, "resume_generations");
 
     return jsonSuccess(
       {

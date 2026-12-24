@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { requireUser } from "@/lib/auth/require-user";
 import { AppError, jsonError, jsonSuccess } from "@/lib/errors";
+import { assertFeatureAccess } from "@/lib/entitlements/service";
 
 const uuidSchema = z.string().uuid();
 
@@ -30,6 +31,8 @@ export async function POST(
         .eq("user_id", user.id);
       return jsonSuccess({ saved: false });
     }
+
+    await assertFeatureAccess(user.id, "saved_jobs");
 
     await supabase.from("saved_jobs").insert({
       user_id: user.id,

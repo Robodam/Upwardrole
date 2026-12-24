@@ -22,6 +22,8 @@ const serverEnvSchema = publicEnvSchema.extend({
   RESEND_API_KEY: z.string().min(1).optional(),
   ALERT_FROM_EMAIL: z.string().default("UpwardRole Alerts <alerts@upwardrole.com>"),
   CRON_SECRET: z.string().min(1).optional(),
+  // Optional MFA secret hashing key (falls back to SUPABASE_SERVICE_ROLE_KEY if omitted)
+  MFA_ENCRYPTION_KEY: z.string().min(16).optional(),
 });
 
 export function getPublicEnv() {
@@ -61,7 +63,15 @@ export function getServerEnv() {
     ALERT_FROM_EMAIL:
       process.env.ALERT_FROM_EMAIL || "UpwardRole Alerts <alerts@upwardrole.com>",
     CRON_SECRET: process.env.CRON_SECRET || undefined,
+    MFA_ENCRYPTION_KEY: process.env.MFA_ENCRYPTION_KEY || undefined,
   });
+}
+
+export function getMfaCapabilities() {
+  return {
+    totp: true, // Native via Supabase Auth TOTP MFA
+    email: Boolean(process.env.RESEND_API_KEY),
+  };
 }
 
 export function isSupabaseConfigured(): boolean {

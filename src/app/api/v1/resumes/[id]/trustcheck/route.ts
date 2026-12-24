@@ -4,6 +4,7 @@ import { AppError, jsonError, jsonSuccess } from "@/lib/errors";
 import { runStructuredWorkflow } from "@/lib/ai/client";
 import { trustCheckIssueOutputSchema } from "@/lib/ai/schemas";
 import { runDeterministicTrustCheck } from "@/lib/trustcheck";
+import { assertFeatureAccess, recordFeatureUsage } from "@/lib/entitlements/service";
 import type { ExperienceItem } from "@/lib/documents/ast";
 
 export const maxDuration = 60;
@@ -24,6 +25,7 @@ export async function POST(
     }
 
     const { supabase, user } = await requireUser();
+    await assertFeatureAccess(user.id, "trustcheck_runs");
 
     const { data: resume } = await supabase
       .from("resumes")
@@ -153,6 +155,7 @@ Keep findings constructive and concise. Return ONLY JSON: { "issues": [{ "issueT
       insertedIssues = data ?? [];
     }
 
+    await recordFeatureUsage(user.id, "trustcheck_runs");
     return jsonSuccess({ report: { ...report, trustcheck_issues: insertedIssues } });
   } catch (err) {
     return jsonError(err);
