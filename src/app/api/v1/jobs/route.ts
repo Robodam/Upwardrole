@@ -33,8 +33,8 @@ export async function GET(request: Request) {
     } else if (sponsorship === "verified") {
       query = query.eq("sponsorship_status", "verified_sponsor");
     }
-    if (minSalary && !Number.isNaN(Number(minSalary))) {
-      query = query.gte("salary_max", Number(minSalary));
+    if (minSalary && !Number.isNaN(Number(minSalary)) && Number(minSalary) >= 0) {
+      query = query.gte("salary_max", Math.floor(Number(minSalary)));
     }
     if (q) {
       const safe = q.replace(/[%_,]/g, "");

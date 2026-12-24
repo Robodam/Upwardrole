@@ -130,9 +130,10 @@ async function runDispatch(request: Request) {
 
     const cardsHtml = newMatches
       .map((v) => {
+        const isHourlyRate = (v.salary_max ?? v.salary_min ?? 0) > 0 && (v.salary_max ?? v.salary_min ?? 0) <= 250;
         const salary =
           v.salary_min || v.salary_max
-            ? `${escapeHtml(v.salary_currency)} ${v.salary_min?.toLocaleString() ?? "?"}–${v.salary_max?.toLocaleString() ?? "?"}`
+            ? `${escapeHtml(v.salary_currency)} ${v.salary_min?.toLocaleString() ?? "?"}–${v.salary_max?.toLocaleString() ?? "?"}${isHourlyRate ? "/hr" : ""}`
             : "Salary not listed";
         const sponsor =
           v.sponsorship_status === "verified_sponsor"

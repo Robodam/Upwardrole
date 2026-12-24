@@ -22,8 +22,10 @@ export function JobAlertsManager() {
   const [name, setName] = React.useState("");
   const [desiredTitle, setDesiredTitle] = React.useState("");
   const [location, setLocation] = React.useState("");
+  const [minSalary, setMinSalary] = React.useState("");
   const [frequency, setFrequency] = React.useState<"instant" | "daily" | "weekly">("daily");
   const [sponsorshipOnly, setSponsorshipOnly] = React.useState(false);
+  const [formError, setFormError] = React.useState<string | null>(null);
 
   const { data } = useQuery<{
     alerts: AlertRow[];
@@ -50,6 +52,7 @@ export function JobAlertsManager() {
 
   const createAlert = useMutation({
     mutationFn: async () => {
+      setFormError(null);
       const res = await fetch("/api/v1/job-alerts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -57,17 +60,25 @@ export function JobAlertsManager() {
           name: name.trim() || `${desiredTitle.trim()} Alert`,
           desiredTitle: desiredTitle.trim(),
           location: location.trim() || null,
+          minSalary: minSalary.trim() !== "" ? Number(minSalary) : null,
           frequency,
           sponsorshipOnly,
         }),
       });
-      if (!res.ok) throw new Error("Could not create alert");
+      const json = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(json?.error?.message ?? "Could not create alert.");
+      }
     },
     onSuccess: () => {
       setName("");
       setDesiredTitle("");
       setLocation("");
+      setMinSalary("");
       queryClient.invalidateQueries({ queryKey: ["job-alerts"] });
+    },
+    onError: (err: unknown) => {
+      setFormError(err instanceof Error ? err.message : "Could not create alert.");
     },
   });
 
@@ -146,17 +157,34 @@ export function JobAlertsManager() {
               placeholder="Preferred location (optional)"
               className="h-10 rounded-[10px] border border-ur-border bg-ur-canvas px-3 text-sm"
             />
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              value={minSalary}
+              onChange={(e) => setMinSalary(e.target.value)}
+              placeholder="Min salary / hourly rate (optional, e.g. 11.50 or 35000)"
+              className="h-10 rounded-[10px] border border-ur-border bg-ur-canvas px-3 text-sm"
+            />
             <select
               value={frequency}
               onChange={(e) =>
                 setFrequency(e.target.value as "instant" | "daily" | "weekly")
               }
-              className="h-10 rounded-[10px] border border-ur-border bg-ur-canvas px-3 text-sm"
+              className="h-10 rounded-[10px] border border-ur-border bg-ur-canvas px-3 text-sm sm:col-span-2"
             >
               <option value="instant">Instant alerts</option>
               <option value="daily">Daily digest</option>
               <option value="weekly">Weekly digest</option>
             </select>
+            {formError && (
+              <p
+                role="alert"
+                className="rounded-xl bg-ur-rose-bg p-2.5 text-xs text-[var(--ur-rose-text)] sm:col-span-2"
+              >
+                {formError}
+              </p>
+            )}
             <label className="flex items-center gap-2 text-sm text-ur-ink sm:col-span-2">
               <input
                 type="checkbox"

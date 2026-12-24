@@ -11,7 +11,7 @@ const createAlertSchema = z.object({
   industry: z.string().max(100).nullable().optional(),
   location: z.string().max(120).nullable().optional(),
   workModes: z.array(z.enum(["onsite", "hybrid", "remote"])).optional().default([]),
-  minSalary: z.number().int().min(0).max(1_000_000).nullable().optional(),
+  minSalary: z.number().min(0).max(1_000_000).nullable().optional(),
   employmentTypes: z.array(z.string().max(40)).optional().default([]),
   experienceLevel: experienceLevelSchema.nullable().optional(),
   sponsorshipOnly: z.boolean().optional().default(false),
@@ -50,7 +50,18 @@ export async function POST(request: Request) {
     const raw = await request.json();
     const parsed = createAlertSchema.safeParse(raw);
     if (!parsed.success) {
-      throw new AppError("VALIDATION_ERROR", "Please check the alert fields.", 400);
+      const firstIssue = parsed.error.issues[0];
+      const fieldLabel = firstIssue?.path?.length
+        ? `${String(firstIssue.path.join("."))}: `
+        : "";
+      throw new AppError(
+        "VALIDATION_ERROR",
+        firstIssue
+          ? `${fieldLabel}${firstIssue.message}`
+          : "Please check the alert fields.",
+        400,
+        { details: parsed.error.flatten() }
+      );
     }
 
     const d = parsed.data;
@@ -68,7 +79,7 @@ export async function POST(request: Request) {
         industry: d.industry ?? null,
         location: d.location ?? null,
         work_modes: d.workModes,
-        min_salary: d.minSalary ?? null,
+        min_salary: d.minSalary != null ? Math.round(d.minSalary) : null,
         employment_types: d.employmentTypes,
         experience_level: d.experienceLevel ?? null,
         sponsorship_only: d.sponsorshipOnly,
