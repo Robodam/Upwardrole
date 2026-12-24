@@ -7,6 +7,7 @@ import {
   touchServerSession,
   validateCurrentServerSession,
 } from "@/lib/auth/session";
+import { setMfaVerifiedCookie } from "@/lib/security/mfa";
 import { SESSION_TIMEOUT_SECONDS } from "@/lib/auth/session-crypto";
 
 export async function POST() {
@@ -85,6 +86,10 @@ export async function POST() {
       rawToken: check.rawToken,
       markMfaVerified: mfaEnabled,
     });
+    if (mfaEnabled) {
+      // Keep the signed MFA verification cookie aligned with the active 10-min window
+      await setMfaVerifiedCookie(user.id, "totp");
+    }
 
     return NextResponse.json({
       data: {

@@ -237,6 +237,25 @@ function MfaVerifyContent() {
             Verify and continue
           </Button>
         </form>
+
+        <div className="border-t border-ur-border pt-3 text-center">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await fetch("/api/v1/auth/logout", { method: "POST" });
+              } finally {
+                router.replace("/login?reason=signed_out");
+                router.refresh();
+              }
+            }}
+            className="text-xs font-medium text-ur-slate underline underline-offset-4 hover:text-ur-ink disabled:opacity-50"
+          >
+            Sign out and use a different account
+          </button>
+        </div>
       </CardContent>
     </Card>
   );

@@ -15,7 +15,7 @@ import {
 } from "@/lib/security/mfa-crypto";
 
 export const MFA_COOKIE_NAME = "ur_mfa_ok";
-const MFA_COOKIE_TTL_SECONDS = 12 * 60 * 60; // 12 hours
+const MFA_COOKIE_TTL_SECONDS = 600; // Matches 10-minute inactivity session timeout
 
 export type MfaMethod = "totp" | "email";
 export type OtpPurpose =
@@ -231,12 +231,18 @@ export async function sendEmailOtp(params: {
   });
 
   if (!res.ok) {
-    throw new AppError(
-      "INTERNAL_ERROR",
-      "Could not deliver verification email. Please try again shortly.",
-      502,
-      { retryable: true }
-    );
+    let detail = "Could not deliver verification email. Please try again shortly.";
+    try {
+      const errJson = (await res.json()) as { message?: string };
+      if (errJson?.message) {
+        detail = errJson.message.includes("testing emails")
+          ? "Email OTP is currently in Resend test mode and can only send to the account owner's email until a custom domain is verified in Resend."
+          : errJson.message;
+      }
+    } catch {
+      // Keep fallback message
+    }
+    throw new AppError("INTERNAL_ERROR", detail, 502, { retryable: true });
   }
 }
 

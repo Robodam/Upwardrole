@@ -5,6 +5,7 @@ import {
   clearSessionCookiesOnResponse,
   createServerSession,
   isMfaEnabledForUser,
+  revokeCurrentServerSession,
   validateCurrentServerSession,
 } from "@/lib/auth/session";
 import { hasValidMfaCookie } from "@/lib/security/mfa";
@@ -100,12 +101,14 @@ export async function POST(request: Request) {
     );
     const mfaEnabled = await isMfaEnabledForUser(user.id, hasVerifiedTotp);
     const alreadyAal2 = aal?.currentLevel === "aal2";
-    const mfaCookieOk = mfaEnabled ? await hasValidMfaCookie(user.id) : false;
 
-    if (mfaEnabled && !alreadyAal2 && !mfaCookieOk) {
+    // On every fresh login, ALWAYS require MFA verification if any MFA method is
+    // enabled on the account — never trust a leftover `ur_mfa_ok` cookie.
+    if (mfaEnabled && !alreadyAal2) {
       const res = NextResponse.json({
         data: { authenticated: false, mfaRequired: true },
       });
+      await revokeCurrentServerSession(res);
       clearSessionCookiesOnResponse(res);
       return res;
     }
