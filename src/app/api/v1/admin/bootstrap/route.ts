@@ -11,7 +11,7 @@ import { AppError, jsonError, jsonSuccess } from "@/lib/errors";
  * Protected one-time administrator provisioning endpoint.
  * Requires ALL THREE conditions:
  * 1. Valid authenticated user with verified email (`email_confirmed_at` set).
- * 2. Email is in the approved initial admin allowlist (`dammyadeniye@gmail.com` or `damiadeniy@gmail.com`).
+ * 2. Email is in the approved initial admin allowlist (`dammyadeniye@gmail.com` or `damiadeniye@gmail.com`).
  * 3. Request provides the exact server `ADMIN_BOOTSTRAP_SECRET` header (`x-admin-bootstrap-secret`).
  */
 export async function POST(request: Request) {

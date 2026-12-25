@@ -5,7 +5,7 @@ import { AppError } from "@/lib/errors";
 
 export const BOOTSTRAP_ELIGIBLE_ADMIN_EMAILS = new Set([
   "dammyadeniye@gmail.com",
-  "damiadeniy@gmail.com",
+  "damiadeniye@gmail.com",
 ]);
 
 export type AdminRole = "super_admin" | "moderator" | "support";
