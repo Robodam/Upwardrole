@@ -19,6 +19,15 @@ export function GlobalSearchTrigger() {
   const [q, setQ] = React.useState("");
   const [results, setResults] = React.useState<SearchResults | null>(null);
   const [recent, setRecent] = React.useState<string[]>([]);
+  const inputRef = React.useRef<HTMLInputElement>(null);
+
+  React.useEffect(() => {
+    if (open) {
+      // Focus once on open; never re-steal or remount while typing
+      const frame = window.requestAnimationFrame(() => inputRef.current?.focus());
+      return () => window.cancelAnimationFrame(frame);
+    }
+  }, [open]);
 
   React.useEffect(() => {
     try {
@@ -41,24 +50,35 @@ export function GlobalSearchTrigger() {
 
   React.useEffect(() => {
     if (!open) return;
+    let cancelled = false;
     const t = window.setTimeout(async () => {
       try {
-        const res = await fetch(`/api/v1/search?q=${encodeURIComponent(q.trim())}`);
-        if (res.ok) {
+        const query = q.trim();
+        const res = await fetch(`/api/v1/search?q=${encodeURIComponent(query)}`);
+        if (!cancelled && res.ok) {
           const json = await res.json();
           setResults(json.data);
-          if (q.trim().length >= 3) {
-            const next = [q.trim(), ...recent.filter((r) => r !== q.trim())].slice(0, 5);
-            setRecent(next);
-            window.localStorage.setItem("upwardrole-recent-searches", JSON.stringify(next));
+          if (query.length >= 3) {
+            setRecent((prev) => {
+              if (prev[0] === query) return prev;
+              const next = [query, ...prev.filter((r) => r !== query)].slice(0, 5);
+              try {
+                window.localStorage.setItem("upwardrole-recent-searches", JSON.stringify(next));
+              } catch {
+                // Ignore
+              }
+              return next;
+            });
           }
         }
       } catch {
         // Silent
       }
     }, 220);
-    return () => window.clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => {
+      cancelled = true;
+      window.clearTimeout(t);
+    };
   }, [q, open]);
 
   return (
@@ -100,7 +120,7 @@ export function GlobalSearchTrigger() {
               <div className="flex items-center gap-2 border-b border-ur-border px-4 py-3">
                 <Search className="h-4 w-4 text-ur-slate" aria-hidden="true" />
                 <input
-                  autoFocus
+                  ref={inputRef}
                   type="text"
                   value={q}
                   onChange={(e) => setQ(e.target.value)}

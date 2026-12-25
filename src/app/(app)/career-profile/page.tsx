@@ -2,6 +2,8 @@ import { WorkspaceHeader } from "@/components/layout/placeholder-workspace";
 import { CareerProfileWorkspace } from "@/components/career-profile/career-profile-workspace";
 import { ProfileAvatarCard } from "@/components/profile/profile-avatar-card";
 import { ProjectImportsCard } from "@/components/career-profile/project-imports-card";
+import { DeleteProfileCard } from "@/components/career-profile/delete-profile-card";
+import { FeatureFeedbackPrompt } from "@/components/feedback/feature-feedback-prompt";
 import { createClient } from "@/lib/supabase/server";
 
 export default async function CareerProfilePage({
@@ -36,6 +38,8 @@ export default async function CareerProfilePage({
       />
       <ProjectImportsCard />
       <CareerProfileWorkspace autoOpenImport={params.import === "1"} />
+      <FeatureFeedbackPrompt featureArea="career_profile" label="Career Profile" />
+      <DeleteProfileCard />
     </div>
   );
 }

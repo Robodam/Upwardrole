@@ -51,6 +51,13 @@ export function InChatCallPanel({
   const streamRef = React.useRef<MediaStream | null>(null);
 
   React.useEffect(() => {
+    window.dispatchEvent(new CustomEvent("upwardrole:call-active", { detail: { active: true } }));
+    return () => {
+      window.dispatchEvent(new CustomEvent("upwardrole:call-active", { detail: { active: false } }));
+    };
+  }, []);
+
+  React.useEffect(() => {
     if (call.status !== "active") return;
     const t = window.setInterval(() => setElapsed((s) => s + 1), 1000);
     return () => window.clearInterval(t);

@@ -7,7 +7,9 @@ import {
   ArrowLeft,
   FileText,
   Loader2,
+  Maximize2,
   MessageCircle,
+  Minimize2,
   Paperclip,
   Plus,
   Send,
@@ -27,6 +29,8 @@ interface Conversation {
   id: string;
   displayTitle: string;
   unread: boolean;
+  unreadCount?: number;
+  lastReadAt?: string | null;
 }
 
 interface MsgRow {
@@ -51,6 +55,7 @@ export function FloatingMessagesDock() {
   const { t } = useLanguage();
   const setAssistantOpen = useUiStore((s) => s.setAssistantOpen);
   const [open, setOpen] = React.useState(false);
+  const [expanded, setExpanded] = React.useState(false);
   const [view, setView] = React.useState<"list" | "chat" | "new">("list");
   const [conversations, setConversations] = React.useState<Conversation[]>([]);
   const [activeConv, setActiveConv] = React.useState<Conversation | null>(null);
@@ -64,6 +69,8 @@ export function FloatingMessagesDock() {
     url: string;
     mediaType: "image" | "video" | "document";
     filename: string;
+    isGif?: boolean;
+    mediaSource?: "upload" | "giphy" | "tenor" | "external";
   } | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const bottomRef = React.useRef<HTMLDivElement>(null);
@@ -179,6 +186,9 @@ export function FloatingMessagesDock() {
           attachmentUrl: pendingAttachment?.url ?? null,
           attachmentType: pendingAttachment?.mediaType ?? null,
           attachmentName: pendingAttachment?.filename ?? null,
+          isGif: Boolean(pendingAttachment?.isGif),
+          mediaSource: pendingAttachment?.mediaSource ?? "upload",
+          mediaAlt: pendingAttachment?.filename ?? null,
         }),
       });
       const json = await res.json();
@@ -193,7 +203,10 @@ export function FloatingMessagesDock() {
     }
   }
 
-  const unreadCount = conversations.filter((c) => c.unread).length;
+  const unreadCount = conversations.reduce(
+    (sum, c) => sum + (c.unreadCount ?? (c.unread ? 1 : 0)),
+    0
+  );
 
   return (
     <>
@@ -230,7 +243,12 @@ export function FloatingMessagesDock() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 18, scale: 0.97 }}
             transition={{ duration: 0.2, ease: UR_EASE }}
-            className="fixed right-4 bottom-20 z-50 flex h-[min(520px,calc(100vh-7rem))] w-[min(360px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-ur-border bg-ur-surface shadow-[var(--ur-shadow-elevated)] sm:right-[188px]"
+            className={cn(
+              "fixed z-50 flex flex-col overflow-hidden rounded-2xl border border-ur-border bg-ur-surface shadow-[var(--ur-shadow-elevated)] transition-[width,height,inset] duration-200",
+              expanded
+                ? "inset-3 sm:inset-6 h-auto w-auto"
+                : "right-4 bottom-20 h-[min(520px,calc(100vh-7rem))] w-[min(360px,calc(100vw-2rem))] sm:right-[188px]"
+            )}
           >
             {/* Header */}
             <div className="flex items-center justify-between border-b border-ur-border bg-ur-forest px-4 py-3 text-white">
@@ -278,6 +296,19 @@ export function FloatingMessagesDock() {
                 )}
                 <button
                   type="button"
+                  onClick={() => setExpanded((v) => !v)}
+                  title={expanded ? "Restore chat" : "Expand chat"}
+                  aria-label={expanded ? "Restore chat" : "Expand chat"}
+                  className="rounded-lg p-1.5 hover:bg-white/15"
+                >
+                  {expanded ? (
+                    <Minimize2 className="h-4 w-4" />
+                  ) : (
+                    <Maximize2 className="h-4 w-4" />
+                  )}
+                </button>
+                <button
+                  type="button"
                   onClick={() => setOpen(false)}
                   aria-label="Close chat box"
                   className="rounded-lg p-1.5 hover:bg-white/15"
@@ -306,23 +337,31 @@ export function FloatingMessagesDock() {
                   </div>
                 ) : (
                   <div className="space-y-1">
-                    {conversations.map((c) => (
-                      <button
-                        key={c.id}
-                        type="button"
-                        onClick={() => {
-                          setActiveConv(c);
-                          setView("chat");
-                          void loadConversations(c.id);
-                        }}
-                        className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs transition-colors hover:bg-ur-canvas"
-                      >
-                        <span className="truncate font-semibold text-ur-ink">
-                          {c.displayTitle}
-                        </span>
-                        {c.unread && <Badge variant="emerald">New</Badge>}
-                      </button>
-                    ))}
+                    {conversations.map((c) => {
+                      const cnt = c.unreadCount ?? (c.unread ? 1 : 0);
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => {
+                            setActiveConv(c);
+                            setView("chat");
+                            void loadConversations(c.id);
+                          }}
+                          className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs transition-colors hover:bg-ur-canvas"
+                        >
+                          <span
+                            className={cn(
+                              "truncate text-ur-ink",
+                              c.unread ? "font-bold" : "font-medium"
+                            )}
+                          >
+                            {c.displayTitle}
+                          </span>
+                          {cnt > 0 && <Badge variant="emerald">{cnt}</Badge>}
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
                 <div className="mt-auto border-t border-ur-border p-2 pt-2.5 text-center">
@@ -460,6 +499,15 @@ export function FloatingMessagesDock() {
                   </label>
                   <EmojiStickerPicker
                     onSelectEmoji={(emoji) => setDraft((d) => `${d}${emoji}`)}
+                    onSelectGif={(gif) =>
+                      setPendingAttachment({
+                        url: gif.url,
+                        mediaType: "image",
+                        filename: gif.title,
+                        isGif: true,
+                        mediaSource: gif.source,
+                      })
+                    }
                     onSelectSticker={async (sticker) => {
                       if (!activeConv) return;
                       await fetch("/api/v1/messages", {

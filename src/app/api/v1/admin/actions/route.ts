@@ -53,7 +53,7 @@ const actionSchema = z.discriminatedUnion("action", [
   }),
   z.object({
     action: z.literal("update_setting"),
-    key: z.enum(["feature_flags", "moderation_policy"]),
+    key: z.enum(["feature_flags", "moderation_policy", "christmas_campaign"]),
     value: z.record(z.unknown()),
     reason: z.string().min(3).max(500),
   }),

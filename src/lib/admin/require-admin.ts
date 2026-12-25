@@ -29,7 +29,9 @@ export type AdminPermission =
   | "manage_campaigns"
   | "veto_actions"
   | "view_audit_logs"
-  | "undo_actions";
+  | "undo_actions"
+  | "view_feedback"
+  | "export_feedback";
 
 export const ROLE_PERMISSIONS: Record<AdminRole, ReadonlySet<AdminPermission>> = {
   super_admin: new Set([
@@ -46,6 +48,8 @@ export const ROLE_PERMISSIONS: Record<AdminRole, ReadonlySet<AdminPermission>> =
     "veto_actions",
     "view_audit_logs",
     "undo_actions",
+    "view_feedback",
+    "export_feedback",
   ]),
   admin: new Set([
     "view_analytics",
@@ -57,6 +61,8 @@ export const ROLE_PERMISSIONS: Record<AdminRole, ReadonlySet<AdminPermission>> =
     "manage_campaigns",
     "view_audit_logs",
     "undo_actions",
+    "view_feedback",
+    "export_feedback",
   ]),
   moderator: new Set([
     "view_analytics",
@@ -65,7 +71,7 @@ export const ROLE_PERMISSIONS: Record<AdminRole, ReadonlySet<AdminPermission>> =
     "resolve_reports",
     "view_audit_logs",
   ]),
-  support: new Set(["view_analytics", "manage_users", "resolve_reports"]),
+  support: new Set(["view_analytics", "manage_users", "resolve_reports", "view_feedback"]),
   content_manager: new Set(["view_analytics", "manage_content", "publish_announcements"]),
   marketing_manager: new Set(["view_analytics", "manage_campaigns", "publish_announcements"]),
 };

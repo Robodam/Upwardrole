@@ -7,6 +7,9 @@ import {
   Edit3,
   FileText,
   Loader2,
+  MailOpen,
+  Maximize2,
+  Minimize2,
   Paperclip,
   Phone,
   Plus,
@@ -35,6 +38,8 @@ interface Conversation {
   isArchived: boolean;
   isRequest: boolean;
   unread: boolean;
+  unreadCount?: number;
+  lastReadAt?: string | null;
 }
 
 interface MsgRow {
@@ -75,7 +80,11 @@ export default function MessagesPage() {
     url: string;
     mediaType: "image" | "video" | "document";
     filename: string;
+    isGif?: boolean;
+    mediaSource?: "upload" | "giphy" | "tenor" | "external";
   } | null>(null);
+  const [expanded, setExpanded] = React.useState(false);
+  const [lastReadSnapshot, setLastReadSnapshot] = React.useState<string | null>(null);
   const [showNewPicker, setShowNewPicker] = React.useState(false);
   const [people, setPeople] = React.useState<MemberOption[]>([]);
   const [error, setError] = React.useState<string | null>(null);
@@ -217,6 +226,9 @@ export default function MessagesPage() {
           attachmentUrl: attachment?.url ?? null,
           attachmentType: attachment?.mediaType ?? null,
           attachmentName: attachment?.filename ?? null,
+          isGif: Boolean(attachment?.isGif),
+          mediaSource: attachment?.mediaSource ?? "upload",
+          mediaAlt: attachment?.filename ?? null,
         };
 
     const res = await fetch("/api/v1/messages", {
@@ -359,24 +371,38 @@ export default function MessagesPage() {
                 No conversations yet. Click &ldquo;New chat&rdquo; above to start messaging.
               </p>
             ) : (
-              visibleConvs.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => setActiveId(c.id)}
-                  className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs transition-colors ${
-                    activeId === c.id ? "bg-[var(--ur-accent-bg)] text-[var(--ur-accent-fg)]" : "hover:bg-ur-canvas"
-                  }`}
-                >
-                  <span className="truncate font-semibold">{c.displayTitle}</span>
-                  {c.unread && <Badge variant="emerald">New</Badge>}
-                </button>
-              ))
+              visibleConvs.map((c) => {
+                const cnt = c.unreadCount ?? (c.unread ? 1 : 0);
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => {
+                      setLastReadSnapshot(c.lastReadAt ?? null);
+                      setActiveId(c.id);
+                    }}
+                    className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs transition-colors ${
+                      activeId === c.id ? "bg-[var(--ur-accent-bg)] text-[var(--ur-accent-fg)]" : "hover:bg-ur-canvas"
+                    }`}
+                  >
+                    <span className={`truncate ${c.unread ? "font-bold" : "font-medium"}`}>
+                      {c.displayTitle}
+                    </span>
+                    {cnt > 0 && <Badge variant="emerald">{cnt}</Badge>}
+                  </button>
+                );
+              })
             )}
           </div>
         </Card>
 
-        <Card className="flex min-h-[460px] flex-col p-4 lg:col-span-2">
+        <Card
+          className={
+            expanded
+              ? "fixed inset-3 z-50 flex flex-col p-4 shadow-2xl sm:inset-6"
+              : "flex min-h-[460px] flex-col p-4 lg:col-span-2"
+          }
+        >
           {!activeId ? (
             <div className="flex flex-1 items-center justify-center text-sm text-ur-slate">
               Select a conversation or click &ldquo;New chat&rdquo; to begin.
@@ -393,7 +419,7 @@ export default function MessagesPage() {
                     {activeConv?.is_group ? "Group chat" : "Direct conversation"}
                   </p>
                 </div>
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <Button
                     size="sm"
                     variant="outline"
@@ -410,12 +436,49 @@ export default function MessagesPage() {
                   >
                     <Video className="h-3.5 w-3.5 text-ur-emerald-text" /> Video call
                   </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    title="Mark conversation as unread"
+                    aria-label="Mark conversation as unread"
+                    onClick={async () => {
+                      await fetch("/api/v1/messages", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ action: "mark_unread", conversationId: activeId }),
+                      });
+                      await load(null);
+                    }}
+                  >
+                    <MailOpen className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    title={expanded ? "Restore chat" : "Expand chat"}
+                    aria-label={expanded ? "Restore chat" : "Expand chat"}
+                    onClick={() => setExpanded((v) => !v)}
+                  >
+                    {expanded ? (
+                      <Minimize2 className="h-4 w-4" />
+                    ) : (
+                      <Maximize2 className="h-4 w-4" />
+                    )}
+                  </Button>
                 </div>
               </div>
 
               <div className="flex-1 space-y-2.5 overflow-y-auto pb-4">
-                {messages.map((m) => {
+                {messages.map((m, idx) => {
                   const mine = m.sender_user_id === currentUserId;
+                  const lastReadMs = lastReadSnapshot ? new Date(lastReadSnapshot).getTime() : 0;
+                  const msgMs = new Date(m.created_at).getTime();
+                  const prevMs = idx > 0 ? new Date(messages[idx - 1]!.created_at).getTime() : 0;
+                  const showNewDivider =
+                    Boolean(lastReadSnapshot) &&
+                    !mine &&
+                    msgMs > lastReadMs &&
+                    (idx === 0 || prevMs <= lastReadMs);
                   const canEdit =
                     mine &&
                     m.message_type !== "call_event" &&
@@ -437,9 +500,16 @@ export default function MessagesPage() {
                   }
 
                   return (
-                    <div
-                      key={m.id}
-                      className={`group max-w-[82%] space-y-1 rounded-xl px-3.5 py-2.5 text-xs ${
+                    <React.Fragment key={m.id}>
+                      {showNewDivider && (
+                        <div className="my-2 flex items-center gap-2 text-[10px] font-semibold text-ur-emerald-text uppercase">
+                          <span className="h-px flex-1 bg-ur-emerald/35" />
+                          <span>New messages</span>
+                          <span className="h-px flex-1 bg-ur-emerald/35" />
+                        </div>
+                      )}
+                      <div
+                        className={`group max-w-[82%] space-y-1 rounded-xl px-3.5 py-2.5 text-xs ${
                         mine
                           ? "ml-auto bg-ur-forest text-white dark:text-[#08130e]"
                           : "border border-ur-border bg-ur-canvas text-ur-ink"
@@ -550,6 +620,7 @@ export default function MessagesPage() {
                         </span>
                       </div>
                     </div>
+                    </React.Fragment>
                   );
                 })}
               </div>
@@ -586,6 +657,15 @@ export default function MessagesPage() {
                 <EmojiStickerPicker
                   onSelectEmoji={(emoji) => setDraft((d) => `${d}${emoji}`)}
                   onSelectSticker={sendSticker}
+                  onSelectGif={(gif) =>
+                    setAttachment({
+                      url: gif.url,
+                      mediaType: "image",
+                      filename: gif.title,
+                      isGif: true,
+                      mediaSource: gif.source,
+                    })
+                  }
                   buttonClassName="h-10 w-10 rounded-[10px]"
                 />
                 <input

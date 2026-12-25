@@ -23,6 +23,9 @@ const postSchema = z.discriminatedUnion("action", [
     attachmentName: z.string().max(200).nullable().optional(),
     stickerId: z.string().max(60).nullable().optional(),
     messageType: z.enum(["text", "sticker", "call_event"]).optional().default("text"),
+    mediaSource: z.enum(["upload", "giphy", "tenor", "external"]).optional().default("upload"),
+    isGif: z.boolean().optional().default(false),
+    mediaAlt: z.string().max(200).nullable().optional(),
   }),
   z.object({
     action: z.literal("edit_message"),
@@ -43,6 +46,10 @@ const postSchema = z.discriminatedUnion("action", [
     conversationId: z.string().uuid(),
     archived: z.boolean(),
   }),
+  z.object({
+    action: z.literal("mark_unread"),
+    conversationId: z.string().uuid(),
+  }),
 ]);
 
 export async function GET(request: Request) {
@@ -52,21 +59,37 @@ export async function GET(request: Request) {
     const conversationId = searchParams.get("conversationId");
     const admin = createAdminClient();
 
-    const { data: memberships, error: memErr } = await admin
+    let memberships: Array<{
+      conversation_id: string;
+      is_archived: boolean;
+      is_request: boolean;
+      last_read_at: string | null;
+      marked_unread_at?: string | null;
+    }> = [];
+    const memRes = await admin
       .from("conversation_members")
-      .select("conversation_id, is_archived, is_request, last_read_at")
+      .select("conversation_id, is_archived, is_request, last_read_at, marked_unread_at")
       .eq("user_id", user.id);
 
-    if (memErr?.code === "42P01") {
+    if (memRes.error?.code === "42P01") {
       return jsonSuccess({ conversations: [], messages: [], migrationPending: true });
     }
-
-    const convIds = (memberships ?? []).map((m) => m.conversation_id);
-    if (convIds.length === 0) {
-      return jsonSuccess({ conversations: [], messages: [] });
+    if (memRes.error?.code === "42703") {
+      const fb = await admin
+        .from("conversation_members")
+        .select("conversation_id, is_archived, is_request, last_read_at")
+        .eq("user_id", user.id);
+      memberships = (fb.data ?? []) as typeof memberships;
+    } else {
+      memberships = (memRes.data ?? []) as typeof memberships;
     }
 
-    const [convsRes, allMembersRes] = await Promise.all([
+    const convIds = memberships.map((m) => m.conversation_id);
+    if (convIds.length === 0) {
+      return jsonSuccess({ conversations: [], messages: [], currentUserId: user.id });
+    }
+
+    const [convsRes, allMembersRes, recentMsgsRes] = await Promise.all([
       admin
         .from("conversations")
         .select("*")
@@ -76,6 +99,13 @@ export async function GET(request: Request) {
         .from("conversation_members")
         .select("conversation_id, user_id")
         .in("conversation_id", convIds),
+      admin
+        .from("messages")
+        .select("id, conversation_id, sender_user_id, created_at")
+        .in("conversation_id", convIds)
+        .is("deleted_at", null)
+        .order("created_at", { ascending: false })
+        .limit(300),
     ]);
 
     const otherUserIds = Array.from(
@@ -89,22 +119,30 @@ export async function GET(request: Request) {
             .in("id", otherUserIds)
         : { data: [] };
     const profMap = new Map((profs ?? []).map((p) => [p.id, p]));
-    const memMap = new Map((memberships ?? []).map((m) => [m.conversation_id, m]));
+    const memMap = new Map(memberships.map((m) => [m.conversation_id, m]));
 
     const conversations = (convsRes.data ?? []).map((c) => {
       const members = (allMembersRes.data ?? [])
         .filter((m) => m.conversation_id === c.id && m.user_id !== user.id)
         .map((m) => profMap.get(m.user_id) ?? { id: m.user_id, full_name: "Member", headline: "" });
       const meta = memMap.get(c.id);
+      const lastReadMs = meta?.last_read_at ? new Date(meta.last_read_at).getTime() : 0;
+      const unreadCount = (recentMsgsRes.data ?? []).filter(
+        (m) =>
+          m.conversation_id === c.id &&
+          m.sender_user_id !== user.id &&
+          new Date(m.created_at).getTime() > lastReadMs
+      ).length;
+      const manuallyUnread = Boolean(meta?.marked_unread_at);
       return {
         ...c,
         displayTitle: c.title || members.map((m) => m.full_name).join(", ") || "Conversation",
         members,
         isArchived: Boolean(meta?.is_archived),
         isRequest: Boolean(meta?.is_request),
-        unread:
-          !meta?.last_read_at ||
-          new Date(c.last_message_at).getTime() > new Date(meta.last_read_at).getTime(),
+        lastReadAt: meta?.last_read_at ?? null,
+        unreadCount: manuallyUnread ? Math.max(1, unreadCount) : unreadCount,
+        unread: manuallyUnread || unreadCount > 0,
       };
     });
 
@@ -121,7 +159,7 @@ export async function GET(request: Request) {
 
       await admin
         .from("conversation_members")
-        .update({ last_read_at: new Date().toISOString() })
+        .update({ last_read_at: new Date().toISOString(), marked_unread_at: null })
         .eq("conversation_id", conversationId)
         .eq("user_id", user.id);
     }
@@ -198,6 +236,11 @@ export async function POST(request: Request) {
       };
       if (d.stickerId) payload.sticker_id = d.stickerId;
       if (d.messageType && d.messageType !== "text") payload.message_type = d.messageType;
+      if (d.isGif) {
+        payload.is_gif = true;
+        payload.media_source = d.mediaSource;
+        payload.media_alt = d.mediaAlt ?? null;
+      }
 
       const { data: msg, error } = await admin
         .from("messages")
@@ -296,6 +339,15 @@ export async function POST(request: Request) {
         .eq("conversation_id", d.conversationId)
         .eq("user_id", user.id);
       return jsonSuccess({ archived: d.archived });
+    }
+
+    if (d.action === "mark_unread") {
+      await admin
+        .from("conversation_members")
+        .update({ marked_unread_at: new Date().toISOString() })
+        .eq("conversation_id", d.conversationId)
+        .eq("user_id", user.id);
+      return jsonSuccess({ markedUnread: true });
     }
 
     throw new AppError("VALIDATION_ERROR", "Unsupported action.", 400);

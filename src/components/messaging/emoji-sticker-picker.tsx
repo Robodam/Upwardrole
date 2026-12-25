@@ -1,8 +1,16 @@
 "use client";
 
 import * as React from "react";
-import { Search, Smile, Sparkles, X } from "lucide-react";
+import { Film, Search, Smile, Sparkles, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+
+export interface GifSelection {
+  id: string;
+  title: string;
+  url: string;
+  previewUrl: string;
+  source: "giphy" | "tenor";
+}
 
 export interface StickerItem {
   id: string;
@@ -95,20 +103,54 @@ const RECENTS_KEY = "upwardrole-recent-emojis";
 export function EmojiStickerPicker({
   onSelectEmoji,
   onSelectSticker,
+  onSelectGif,
   allowStickers = true,
+  allowGifs = true,
   buttonClassName,
 }: {
   onSelectEmoji: (emoji: string) => void;
   onSelectSticker?: (sticker: StickerItem) => void;
+  onSelectGif?: (gif: GifSelection) => void;
   allowStickers?: boolean;
+  allowGifs?: boolean;
   buttonClassName?: string;
 }) {
   const [open, setOpen] = React.useState(false);
-  const [tab, setTab] = React.useState<"emoji" | "stickers">("emoji");
+  const [tab, setTab] = React.useState<"emoji" | "stickers" | "gifs">("emoji");
   const [query, setQuery] = React.useState("");
   const [recents, setRecents] = React.useState<string[]>([]);
   const [previewSticker, setPreviewSticker] = React.useState<StickerItem | null>(null);
+  const [gifs, setGifs] = React.useState<GifSelection[]>([]);
+  const [gifConfigured, setGifConfigured] = React.useState<boolean | null>(null);
+  const [gifMessage, setGifMessage] = React.useState<string | null>(null);
+  const [gifLoading, setGifLoading] = React.useState(false);
+  const [previewGif, setPreviewGif] = React.useState<GifSelection | null>(null);
   const ref = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (!open || tab !== "gifs" || !onSelectGif) return;
+    let cancelled = false;
+    const t = window.setTimeout(async () => {
+      setGifLoading(true);
+      try {
+        const res = await fetch(`/api/v1/media/gifs?q=${encodeURIComponent(query.trim())}`);
+        if (!cancelled && res.ok) {
+          const json = await res.json();
+          setGifConfigured(Boolean(json.data.configured));
+          setGifMessage(json.data.message ?? json.data.error ?? null);
+          setGifs(json.data.gifs ?? []);
+        }
+      } catch {
+        if (!cancelled) setGifMessage("Could not reach GIF search right now.");
+      } finally {
+        if (!cancelled) setGifLoading(false);
+      }
+    }, 280);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(t);
+    };
+  }, [open, tab, query, onSelectGif]);
 
   React.useEffect(() => {
     try {
@@ -197,13 +239,27 @@ export function EmojiStickerPicker({
                   type="button"
                   onClick={() => setTab("stickers")}
                   className={cn(
-                    "inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold",
+                    "inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold",
                     tab === "stickers"
                       ? "bg-ur-forest text-white dark:text-[#08130e]"
                       : "text-ur-slate hover:text-ur-ink"
                   )}
                 >
                   <Sparkles className="h-3 w-3" /> Stickers
+                </button>
+              )}
+              {allowGifs && onSelectGif && (
+                <button
+                  type="button"
+                  onClick={() => setTab("gifs")}
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold",
+                    tab === "gifs"
+                      ? "bg-ur-forest text-white dark:text-[#08130e]"
+                      : "text-ur-slate hover:text-ur-ink"
+                  )}
+                >
+                  <Film className="h-3 w-3" /> GIFs
                 </button>
               )}
             </div>
@@ -263,6 +319,65 @@ export function EmojiStickerPicker({
                   </button>
                 ))}
               </div>
+            </div>
+          ) : tab === "gifs" ? (
+            <div className="max-h-60 overflow-y-auto p-2.5">
+              {previewGif ? (
+                <div className="flex flex-col items-center gap-2.5">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={previewGif.previewUrl}
+                    alt={previewGif.title}
+                    className="max-h-36 rounded-xl object-contain"
+                  />
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewGif(null)}
+                      className="rounded-lg border border-ur-border px-3 py-1 text-xs font-medium text-ur-slate"
+                    >
+                      Back
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSelectGif?.(previewGif);
+                        setPreviewGif(null);
+                        setOpen(false);
+                      }}
+                      className="rounded-lg bg-ur-forest px-3 py-1 text-xs font-semibold text-white dark:text-[#08130e]"
+                    >
+                      Insert GIF
+                    </button>
+                  </div>
+                </div>
+              ) : gifLoading ? (
+                <p className="py-8 text-center text-xs text-ur-slate">Searching GIFs &amp; memes...</p>
+              ) : gifConfigured === false ? (
+                <p className="rounded-xl bg-ur-canvas p-3 text-center text-[11px] leading-relaxed text-ur-slate">
+                  {gifMessage ||
+                    "GIF search requires GIPHY_API_KEY or TENOR_API_KEY. Upload meme images directly using the paperclip icon."}
+                </p>
+              ) : gifs.length === 0 ? (
+                <p className="py-8 text-center text-xs text-ur-slate">
+                  {gifMessage || "No GIFs matched your search."}
+                </p>
+              ) : (
+                <div className="grid grid-cols-2 gap-1.5">
+                  {gifs.map((g) => (
+                    <button
+                      key={g.id}
+                      type="button"
+                      onClick={() => setPreviewGif(g)}
+                      className="overflow-hidden rounded-lg border border-ur-border bg-ur-canvas hover:border-ur-emerald/50"
+                      aria-label={`Preview GIF: ${g.title}`}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={g.previewUrl} alt={g.title} className="h-20 w-full object-cover" />
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           ) : (
             <div className="max-h-60 overflow-y-auto p-2.5">

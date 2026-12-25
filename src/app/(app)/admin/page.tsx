@@ -228,7 +228,11 @@ export default function AdminCentrePage() {
           title="Governance, Users, Content & Veto Authority"
           description="Server-enforced RBAC with append-only audit logging, role delegation, and Super Admin approval/veto gates."
         />
-        <div className="inline-flex rounded-xl border border-ur-border bg-ur-surface p-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="outline" asChild>
+            <Link href="/admin/feedback">Feedback Intelligence</Link>
+          </Button>
+          <div className="inline-flex rounded-xl border border-ur-border bg-ur-surface p-1">
           {(["admin", "user"] as const).map((m) => (
             <button
               key={m}
@@ -241,6 +245,7 @@ export default function AdminCentrePage() {
               {m} Mode
             </button>
           ))}
+          </div>
         </div>
       </div>
 
