@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Manrope } from "next/font/google";
 import { Providers } from "@/components/providers";
+import { CookieConsentBanner } from "@/components/compliance/cookie-consent-banner";
 import "./globals.css";
 
 const inter = Inter({
@@ -78,6 +79,7 @@ export default function RootLayout({
           Skip to main content
         </a>
         <Providers>{children}</Providers>
+        <CookieConsentBanner />
       </body>
     </html>
   );

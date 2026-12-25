@@ -100,6 +100,8 @@ export function JobMarketplace() {
   const [coverLetter, setCoverLetter] = React.useState("");
   const [applyBusy, setApplyBusy] = React.useState(false);
   const [applyNotice, setApplyNotice] = React.useState<string | null>(null);
+  const [showAlertPrompt, setShowAlertPrompt] = React.useState(false);
+  const [alertCreatedMsg, setAlertCreatedMsg] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
 
   const fetchJobs = React.useCallback(async () => {
@@ -185,6 +187,8 @@ export function JobMarketplace() {
           ? "Application submitted and recorded in your Opportunity Hub."
           : "Recorded in your Opportunity Hub. Finish applying on the destination link."
       );
+      setShowAlertPrompt(true);
+      setAlertCreatedMsg(null);
       setCoverLetter("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not apply.");
@@ -509,9 +513,58 @@ export function JobMarketplace() {
               </div>
 
               {applyNotice && (
-                <div className="flex items-center gap-2 rounded-xl bg-[var(--ur-emerald-bg)] p-3 text-xs text-ur-emerald-text">
-                  <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>{applyNotice}</span>
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2 rounded-xl bg-[var(--ur-emerald-bg)] p-3 text-xs text-ur-emerald-text">
+                    <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>{applyNotice}</span>
+                  </div>
+                  {showAlertPrompt && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-ur-border bg-ur-canvas p-3 text-xs">
+                      <span className="font-medium text-ur-ink">
+                        Would you like to create a job alert for similar opportunities?
+                      </span>
+                      <div className="flex gap-1.5">
+                        <Button
+                          size="sm"
+                          onClick={async () => {
+                            const res = await fetch("/api/v1/job-alerts", {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({
+                                name: `${selected.job_title} Alert`,
+                                desiredTitle: selected.job_title,
+                                industry: selected.industry || null,
+                                location: selected.location || null,
+                                workModes: [selected.work_mode],
+                                minSalary: selected.salary_min ?? null,
+                                employmentTypes: [selected.employment_type],
+                                sponsorshipOnly:
+                                  selected.sponsorship_status === "verified_sponsor" ||
+                                  selected.sponsorship_status === "employer_reported",
+                                frequency: "daily",
+                              }),
+                            });
+                            if (res.ok) {
+                              setAlertCreatedMsg("Daily job alert created for similar roles!");
+                              setShowAlertPrompt(false);
+                            }
+                          }}
+                        >
+                          Create job alert
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setShowAlertPrompt(false)}
+                        >
+                          Not now
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                  {alertCreatedMsg && (
+                    <p className="text-xs font-medium text-ur-emerald-text">{alertCreatedMsg}</p>
+                  )}
                 </div>
               )}
 

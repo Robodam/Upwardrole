@@ -24,6 +24,17 @@ const serverEnvSchema = publicEnvSchema.extend({
   CRON_SECRET: z.string().min(1).optional(),
   // Optional MFA secret hashing key (falls back to SUPABASE_SERVICE_ROLE_KEY if omitted)
   MFA_ENCRYPTION_KEY: z.string().min(16).optional(),
+  // Optional Career Intelligence OAuth Integrations (GitHub / LinkedIn)
+  GITHUB_OAUTH_CLIENT_ID: z.string().min(1).optional(),
+  GITHUB_OAUTH_CLIENT_SECRET: z.string().min(1).optional(),
+  LINKEDIN_OAUTH_CLIENT_ID: z.string().min(1).optional(),
+  LINKEDIN_OAUTH_CLIENT_SECRET: z.string().min(1).optional(),
+  // Optional Managed Video Provider (Daily.co / LiveKit)
+  DAILY_API_KEY: z.string().min(1).optional(),
+  // Optional Admin Bootstrap Secret (never auto-elevate unverified email alone)
+  ADMIN_BOOTSTRAP_SECRET: z.string().min(16).optional(),
+  // Optional Growth Analytics
+  NEXT_PUBLIC_GA4_MEASUREMENT_ID: z.string().min(1).optional(),
 });
 
 export function getPublicEnv() {
@@ -64,7 +75,23 @@ export function getServerEnv() {
       process.env.ALERT_FROM_EMAIL || "UpwardRole Alerts <alerts@upwardrole.com>",
     CRON_SECRET: process.env.CRON_SECRET || undefined,
     MFA_ENCRYPTION_KEY: process.env.MFA_ENCRYPTION_KEY || undefined,
+    GITHUB_OAUTH_CLIENT_ID: process.env.GITHUB_OAUTH_CLIENT_ID || undefined,
+    GITHUB_OAUTH_CLIENT_SECRET: process.env.GITHUB_OAUTH_CLIENT_SECRET || undefined,
+    LINKEDIN_OAUTH_CLIENT_ID: process.env.LINKEDIN_OAUTH_CLIENT_ID || undefined,
+    LINKEDIN_OAUTH_CLIENT_SECRET: process.env.LINKEDIN_OAUTH_CLIENT_SECRET || undefined,
+    DAILY_API_KEY: process.env.DAILY_API_KEY || undefined,
+    ADMIN_BOOTSTRAP_SECRET: process.env.ADMIN_BOOTSTRAP_SECRET || undefined,
+    NEXT_PUBLIC_GA4_MEASUREMENT_ID: process.env.NEXT_PUBLIC_GA4_MEASUREMENT_ID || undefined,
   });
+}
+
+export function getExpansionCapabilities() {
+  return {
+    github: Boolean(process.env.GITHUB_OAUTH_CLIENT_ID && process.env.GITHUB_OAUTH_CLIENT_SECRET),
+    linkedin: Boolean(process.env.LINKEDIN_OAUTH_CLIENT_ID && process.env.LINKEDIN_OAUTH_CLIENT_SECRET),
+    videoManaged: Boolean(process.env.DAILY_API_KEY),
+    ga4: Boolean(process.env.NEXT_PUBLIC_GA4_MEASUREMENT_ID),
+  };
 }
 
 export function getMfaCapabilities() {

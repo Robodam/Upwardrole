@@ -21,6 +21,7 @@ import { PRIMARY_NAV, SECONDARY_NAV } from "@/components/layout/nav-config";
 import { AiCoachPanel } from "@/components/assistant/ai-coach-panel";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { SessionInactivityMonitor } from "@/components/auth/session-inactivity-monitor";
+import { GlobalSearchTrigger } from "@/components/search/global-search";
 import {
   WelcomeAndTour,
   type OnboardingTourState,
@@ -444,6 +445,7 @@ export function AppShell({
             )}
           </button>
           <div className="flex items-center gap-2.5">
+            <GlobalSearchTrigger />
             <ThemeToggle showLabel />
             <Button
               variant="outline"

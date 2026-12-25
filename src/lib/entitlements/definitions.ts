@@ -15,7 +15,12 @@ export type FeatureKey =
   | "job_alerts"
   | "docx_export"
   | "premium_templates"
-  | "instant_job_alerts";
+  | "instant_job_alerts"
+  | "interview_max_duration_min"
+  | "interview_monthly_minutes"
+  | "group_interview_max_participants"
+  | "profile_viewers_limit"
+  | "sponsored_ads_limit";
 
 export type ResetPeriod = "none" | "daily" | "monthly";
 
@@ -48,6 +53,11 @@ export const DEFAULT_ENTITLEMENTS: Record<PlanTier, Record<FeatureKey, FeatureEn
     docx_export: { key: "docx_export", label: "Semantic DOCX export", enabled: false, limit: 0, resetPeriod: "none" },
     premium_templates: { key: "premium_templates", label: "All 5 ATS-conscious templates", enabled: false, limit: 0, resetPeriod: "none" },
     instant_job_alerts: { key: "instant_job_alerts", label: "Instant email job alerts", enabled: false, limit: 0, resetPeriod: "none" },
+    interview_max_duration_min: { key: "interview_max_duration_min", label: "Max mock interview duration (minutes)", enabled: true, limit: 10, resetPeriod: "none" },
+    interview_monthly_minutes: { key: "interview_monthly_minutes", label: "Monthly interview minutes allowance", enabled: true, limit: 30, resetPeriod: "monthly" },
+    group_interview_max_participants: { key: "group_interview_max_participants", label: "Max participants per video interview", enabled: true, limit: 2, resetPeriod: "none" },
+    profile_viewers_limit: { key: "profile_viewers_limit", label: "Distinct profile viewers visible", enabled: true, limit: 4, resetPeriod: "monthly" },
+    sponsored_ads_limit: { key: "sponsored_ads_limit", label: "Active sponsored advertisements", enabled: true, limit: 2, resetPeriod: "none" },
   },
   pro: {
     active_applications: { key: "active_applications", label: "Active job applications", enabled: true, limit: PLAN_QUOTAS.pro.maxActiveApplications, resetPeriod: "none" },
@@ -64,6 +74,11 @@ export const DEFAULT_ENTITLEMENTS: Record<PlanTier, Record<FeatureKey, FeatureEn
     docx_export: { key: "docx_export", label: "Semantic DOCX export", enabled: true, limit: null, resetPeriod: "none" },
     premium_templates: { key: "premium_templates", label: "All 5 ATS-conscious templates", enabled: true, limit: null, resetPeriod: "none" },
     instant_job_alerts: { key: "instant_job_alerts", label: "Instant email job alerts", enabled: false, limit: 0, resetPeriod: "none" },
+    interview_max_duration_min: { key: "interview_max_duration_min", label: "Max mock interview duration (minutes)", enabled: true, limit: 60, resetPeriod: "none" },
+    interview_monthly_minutes: { key: "interview_monthly_minutes", label: "Monthly interview minutes allowance", enabled: true, limit: 300, resetPeriod: "monthly" },
+    group_interview_max_participants: { key: "group_interview_max_participants", label: "Max participants per video interview", enabled: true, limit: 6, resetPeriod: "none" },
+    profile_viewers_limit: { key: "profile_viewers_limit", label: "Distinct profile viewers visible", enabled: true, limit: 25, resetPeriod: "monthly" },
+    sponsored_ads_limit: { key: "sponsored_ads_limit", label: "Active sponsored advertisements", enabled: true, limit: 10, resetPeriod: "none" },
   },
   premium: {
     active_applications: { key: "active_applications", label: "Active job applications", enabled: true, limit: null, resetPeriod: "none" },
@@ -80,6 +95,11 @@ export const DEFAULT_ENTITLEMENTS: Record<PlanTier, Record<FeatureKey, FeatureEn
     docx_export: { key: "docx_export", label: "Semantic DOCX export", enabled: true, limit: null, resetPeriod: "none" },
     premium_templates: { key: "premium_templates", label: "All 5 ATS-conscious templates", enabled: true, limit: null, resetPeriod: "none" },
     instant_job_alerts: { key: "instant_job_alerts", label: "Instant email job alerts", enabled: true, limit: null, resetPeriod: "none" },
+    interview_max_duration_min: { key: "interview_max_duration_min", label: "Max mock interview duration (minutes)", enabled: true, limit: 120, resetPeriod: "none" },
+    interview_monthly_minutes: { key: "interview_monthly_minutes", label: "Monthly interview minutes allowance", enabled: true, limit: 900, resetPeriod: "monthly" },
+    group_interview_max_participants: { key: "group_interview_max_participants", label: "Max participants per video interview", enabled: true, limit: 15, resetPeriod: "none" },
+    profile_viewers_limit: { key: "profile_viewers_limit", label: "Distinct profile viewers visible", enabled: true, limit: null, resetPeriod: "monthly" },
+    sponsored_ads_limit: { key: "sponsored_ads_limit", label: "Active sponsored advertisements", enabled: true, limit: 50, resetPeriod: "none" },
   },
 };
 

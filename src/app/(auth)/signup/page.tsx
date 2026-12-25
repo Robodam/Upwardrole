@@ -24,17 +24,46 @@ export default function SignupPage() {
   const [showPassword, setShowPassword] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [verificationSent, setVerificationSent] = React.useState(false);
+  const [resendBusy, setResendBusy] = React.useState(false);
+  const [resendNotice, setResendNotice] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(false);
+
+  async function handleResend() {
+    setResendBusy(true);
+    setResendNotice(null);
+    setError(null);
+    try {
+      const supabase = createClient();
+      const { error: resendErr } = await supabase.auth.resend({
+        type: "signup",
+        email: email.trim().toLowerCase(),
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=/onboarding`,
+        },
+      });
+      if (resendErr) {
+        setError(resendErr.message);
+      } else {
+        setResendNotice("Confirmation email resent. Check your inbox and spam/junk folder.");
+      }
+    } catch {
+      setError("Could not resend confirmation email right now.");
+    } finally {
+      setResendBusy(false);
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setResendNotice(null);
 
     if (!fullName.trim()) {
       setError("Please enter your full name.");
       return;
     }
-    if (!email.trim() || !email.includes("@")) {
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!normalizedEmail || !normalizedEmail.includes("@")) {
       setError("Please enter a valid email address.");
       return;
     }
@@ -48,7 +77,7 @@ export default function SignupPage() {
       const supabase = createClient();
       const callbackUrl = `${window.location.origin}/auth/callback?next=/onboarding`;
       const { data, error: signUpError } = await supabase.auth.signUp({
-        email: email.trim(),
+        email: normalizedEmail,
         password,
         options: {
           data: { full_name: fullName.trim() },
@@ -57,7 +86,25 @@ export default function SignupPage() {
       });
 
       if (signUpError) {
-        setError(signUpError.message);
+        if (/already registered|already exists/i.test(signUpError.message)) {
+          setError(
+            "This email address is already registered. Please sign in or reset your password."
+          );
+        } else {
+          setError(signUpError.message);
+        }
+        return;
+      }
+
+      // Supabase anti-enumeration: existing email returns empty `identities` array and sends no mail
+      if (
+        data.user &&
+        Array.isArray(data.user.identities) &&
+        data.user.identities.length === 0
+      ) {
+        setError(
+          "This email address is already registered. Please sign in or reset your password."
+        );
         return;
       }
 
@@ -68,6 +115,7 @@ export default function SignupPage() {
         return;
       }
 
+      setEmail(normalizedEmail);
       setVerificationSent(true);
     } catch {
       setError("Could not create your account right now. Please try again.");
@@ -92,16 +140,43 @@ export default function SignupPage() {
         <CardContent className="space-y-4">
           {verificationSent ? (
             <div className="space-y-4">
+              {error && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 rounded-[10px] border border-ur-rose/30 bg-ur-rose-bg p-3 text-xs text-[var(--ur-rose-text)]"
+                >
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{error}</span>
+                </div>
+              )}
+              {resendNotice && (
+                <div className="flex items-start gap-2 rounded-[10px] border border-ur-emerald/25 bg-[var(--ur-emerald-bg)] p-3 text-xs text-ur-emerald-text">
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{resendNotice}</span>
+                </div>
+              )}
               <div className="flex items-start gap-2.5 rounded-[10px] border border-ur-emerald/25 bg-[var(--ur-emerald-bg)] p-3.5 text-sm text-ur-emerald-text">
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>
                   Once verified, you will be guided through choosing your country,
-                  target region, and optional CV upload.
+                  target region, and optional CV upload. Also check your spam or junk folder.
                 </span>
               </div>
-              <Button variant="outline" className="w-full" asChild>
-                <Link href="/login">Return to sign in</Link>
-              </Button>
+              <div className="flex flex-col gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="w-full"
+                  disabled={resendBusy}
+                  onClick={handleResend}
+                >
+                  {resendBusy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                  Resend verification email
+                </Button>
+                <Button variant="outline" className="w-full" asChild>
+                  <Link href="/login">Return to sign in</Link>
+                </Button>
+              </div>
             </div>
           ) : (
             <>

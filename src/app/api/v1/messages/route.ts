@@ -1,0 +1,282 @@
+import { z } from "zod";
+import { requireUser } from "@/lib/auth/require-user";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { createNotification } from "@/lib/notifications/server";
+import { AppError, jsonError, jsonSuccess } from "@/lib/errors";
+
+const MESSAGE_EDIT_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
+
+const postSchema = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("start_conversation"),
+    memberUserIds: z.array(z.string().uuid()).min(1).max(20),
+    isGroup: z.boolean().optional().default(false),
+    title: z.string().max(120).optional(),
+  }),
+  z.object({
+    action: z.literal("send_message"),
+    conversationId: z.string().uuid(),
+    body: z.string().min(1).max(4000),
+    replyToId: z.string().uuid().nullable().optional(),
+  }),
+  z.object({
+    action: z.literal("edit_message"),
+    messageId: z.string().uuid(),
+    body: z.string().min(1).max(4000),
+  }),
+  z.object({
+    action: z.literal("delete_message"),
+    messageId: z.string().uuid(),
+  }),
+  z.object({
+    action: z.literal("react"),
+    messageId: z.string().uuid(),
+    emoji: z.string().min(1).max(12),
+  }),
+  z.object({
+    action: z.literal("archive_conversation"),
+    conversationId: z.string().uuid(),
+    archived: z.boolean(),
+  }),
+]);
+
+export async function GET(request: Request) {
+  try {
+    const { user } = await requireUser();
+    const { searchParams } = new URL(request.url);
+    const conversationId = searchParams.get("conversationId");
+    const admin = createAdminClient();
+
+    const { data: memberships, error: memErr } = await admin
+      .from("conversation_members")
+      .select("conversation_id, is_archived, is_request, last_read_at")
+      .eq("user_id", user.id);
+
+    if (memErr?.code === "42P01") {
+      return jsonSuccess({ conversations: [], messages: [], migrationPending: true });
+    }
+
+    const convIds = (memberships ?? []).map((m) => m.conversation_id);
+    if (convIds.length === 0) {
+      return jsonSuccess({ conversations: [], messages: [] });
+    }
+
+    const [convsRes, allMembersRes] = await Promise.all([
+      admin
+        .from("conversations")
+        .select("*")
+        .in("id", convIds)
+        .order("last_message_at", { ascending: false }),
+      admin
+        .from("conversation_members")
+        .select("conversation_id, user_id")
+        .in("conversation_id", convIds),
+    ]);
+
+    const otherUserIds = Array.from(
+      new Set((allMembersRes.data ?? []).map((m) => m.user_id).filter((id) => id !== user.id))
+    );
+    const { data: profs } =
+      otherUserIds.length > 0
+        ? await admin
+            .from("profiles")
+            .select("id, full_name, headline")
+            .in("id", otherUserIds)
+        : { data: [] };
+    const profMap = new Map((profs ?? []).map((p) => [p.id, p]));
+    const memMap = new Map((memberships ?? []).map((m) => [m.conversation_id, m]));
+
+    const conversations = (convsRes.data ?? []).map((c) => {
+      const members = (allMembersRes.data ?? [])
+        .filter((m) => m.conversation_id === c.id && m.user_id !== user.id)
+        .map((m) => profMap.get(m.user_id) ?? { id: m.user_id, full_name: "Member", headline: "" });
+      const meta = memMap.get(c.id);
+      return {
+        ...c,
+        displayTitle: c.title || members.map((m) => m.full_name).join(", ") || "Conversation",
+        members,
+        isArchived: Boolean(meta?.is_archived),
+        isRequest: Boolean(meta?.is_request),
+        unread:
+          !meta?.last_read_at ||
+          new Date(c.last_message_at).getTime() > new Date(meta.last_read_at).getTime(),
+      };
+    });
+
+    let messages: unknown[] = [];
+    if (conversationId && convIds.includes(conversationId)) {
+      const { data: msgRows } = await admin
+        .from("messages")
+        .select("*, message_reactions(user_id, emoji)")
+        .eq("conversation_id", conversationId)
+        .is("deleted_at", null)
+        .order("created_at", { ascending: true })
+        .limit(120);
+      messages = msgRows ?? [];
+
+      await admin
+        .from("conversation_members")
+        .update({ last_read_at: new Date().toISOString() })
+        .eq("conversation_id", conversationId)
+        .eq("user_id", user.id);
+    }
+
+    return jsonSuccess({ conversations, messages, currentUserId: user.id });
+  } catch (err) {
+    return jsonError(err);
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const { user } = await requireUser();
+    const raw = await request.json();
+    const parsed = postSchema.safeParse(raw);
+    if (!parsed.success) {
+      throw new AppError("VALIDATION_ERROR", "Invalid messaging action.", 400);
+    }
+
+    const admin = createAdminClient();
+    const d = parsed.data;
+
+    if (d.action === "start_conversation") {
+      const members = Array.from(new Set([user.id, ...d.memberUserIds]));
+      const { data: conv, error } = await admin
+        .from("conversations")
+        .insert({
+          is_group: d.isGroup || members.length > 2,
+          title: d.title?.trim() || null,
+          created_by_user_id: user.id,
+        })
+        .select("*")
+        .single();
+      if (error) throw new AppError("INTERNAL_ERROR", error.message, 500);
+
+      await admin.from("conversation_members").insert(
+        members.map((uid) => ({
+          conversation_id: conv.id,
+          user_id: uid,
+          role: uid === user.id ? "owner" : "member",
+        }))
+      );
+      return jsonSuccess({ conversation: conv }, 201);
+    }
+
+    if (d.action === "send_message") {
+      const { data: membership } = await admin
+        .from("conversation_members")
+        .select("conversation_id")
+        .eq("conversation_id", d.conversationId)
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (!membership) throw new AppError("FORBIDDEN", "Not a member of this conversation.", 403);
+
+      const { data: msg, error } = await admin
+        .from("messages")
+        .insert({
+          conversation_id: d.conversationId,
+          sender_user_id: user.id,
+          reply_to_id: d.replyToId ?? null,
+          body: d.body.trim(),
+        })
+        .select("*")
+        .single();
+      if (error) throw new AppError("INTERNAL_ERROR", error.message, 500);
+
+      await admin
+        .from("conversations")
+        .update({ last_message_at: new Date().toISOString() })
+        .eq("id", d.conversationId);
+
+      // Notify other members
+      const { data: others } = await admin
+        .from("conversation_members")
+        .select("user_id")
+        .eq("conversation_id", d.conversationId)
+        .neq("user_id", user.id);
+
+      for (const o of others ?? []) {
+        await createNotification({
+          userId: o.user_id,
+          category: "networking",
+          title: "New message",
+          body: d.body.trim().slice(0, 120),
+          href: `/messages?c=${d.conversationId}`,
+        });
+      }
+
+      return jsonSuccess({ message: msg }, 201);
+    }
+
+    if (d.action === "edit_message") {
+      const { data: existing } = await admin
+        .from("messages")
+        .select("*")
+        .eq("id", d.messageId)
+        .eq("sender_user_id", user.id)
+        .is("deleted_at", null)
+        .maybeSingle();
+
+      if (!existing) throw new AppError("NOT_FOUND", "Message not found.", 404);
+
+      const ageMs = Date.now() - new Date(existing.created_at).getTime();
+      if (ageMs > MESSAGE_EDIT_WINDOW_MS) {
+        throw new AppError(
+          "FORBIDDEN",
+          "Messages can only be edited within 15 minutes of sending.",
+          403
+        );
+      }
+
+      const history = Array.isArray(existing.edit_history) ? existing.edit_history : [];
+      const { data: updated, error } = await admin
+        .from("messages")
+        .update({
+          body: d.body.trim(),
+          edited_at: new Date().toISOString(),
+          edit_history: [
+            ...history,
+            { previousBody: existing.body, editedAt: new Date().toISOString() },
+          ],
+        })
+        .eq("id", d.messageId)
+        .select("*")
+        .single();
+
+      if (error) throw new AppError("INTERNAL_ERROR", error.message, 500);
+      return jsonSuccess({ message: updated });
+    }
+
+    if (d.action === "delete_message") {
+      await admin
+        .from("messages")
+        .update({ deleted_at: new Date().toISOString(), body: "" })
+        .eq("id", d.messageId)
+        .eq("sender_user_id", user.id);
+      return jsonSuccess({ deleted: true });
+    }
+
+    if (d.action === "react") {
+      await admin
+        .from("message_reactions")
+        .upsert(
+          { message_id: d.messageId, user_id: user.id, emoji: d.emoji },
+          { onConflict: "message_id,user_id,emoji" }
+        );
+      return jsonSuccess({ reacted: true });
+    }
+
+    if (d.action === "archive_conversation") {
+      await admin
+        .from("conversation_members")
+        .update({ is_archived: d.archived })
+        .eq("conversation_id", d.conversationId)
+        .eq("user_id", user.id);
+      return jsonSuccess({ archived: d.archived });
+    }
+
+    throw new AppError("VALIDATION_ERROR", "Unsupported action.", 400);
+  } catch (err) {
+    return jsonError(err);
+  }
+}
