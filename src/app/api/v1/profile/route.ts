@@ -34,6 +34,18 @@ const patchProfileSchema = z.object({
   bio: z.string().max(1500).nullable().optional(),
   preferredLanguage: z.enum(["en-GB", "en-US", "fr", "es", "de", "nl", "pt"]).optional(),
   profileVisibility: z.enum(["public", "connections", "private"]).optional(),
+  preferredCurrency: z.enum(["GBP", "USD", "EUR", "CAD", "AUD", "NGN"]).optional(),
+  preferredTimezone: z.string().min(2).max(80).optional(),
+  dateFormat: z.enum(["DD/MM/YYYY", "MM/DD/YYYY", "YYYY-MM-DD"]).optional(),
+  timeFormat: z.enum(["12h", "24h"]).optional(),
+  measurementUnit: z.enum(["metric", "imperial"]).optional(),
+  preferredJobLocations: z.array(z.string().max(80)).max(15).optional(),
+  remotePreference: z.enum(["any", "remote", "hybrid", "onsite"]).optional(),
+  allowLikes: z.enum(["everyone", "connections", "nobody"]).optional(),
+  allowComments: z.enum(["everyone", "connections", "nobody"]).optional(),
+  allowReshares: z.enum(["everyone", "connections", "nobody"]).optional(),
+  allowMessagesFrom: z.enum(["everyone", "connections"]).optional(),
+  allowCallsFrom: z.enum(["everyone", "connections", "nobody"]).optional(),
 });
 
 export async function GET() {
@@ -96,6 +108,19 @@ export async function PATCH(request: Request) {
     if (input.bio !== undefined) update.bio = input.bio;
     if (input.preferredLanguage !== undefined) update.preferred_language = input.preferredLanguage;
     if (input.profileVisibility !== undefined) update.profile_visibility = input.profileVisibility;
+    if (input.preferredCurrency !== undefined) update.preferred_currency = input.preferredCurrency;
+    if (input.preferredTimezone !== undefined) update.preferred_timezone = input.preferredTimezone;
+    if (input.dateFormat !== undefined) update.date_format = input.dateFormat;
+    if (input.timeFormat !== undefined) update.time_format = input.timeFormat;
+    if (input.measurementUnit !== undefined) update.measurement_unit = input.measurementUnit;
+    if (input.preferredJobLocations !== undefined)
+      update.preferred_job_locations = input.preferredJobLocations;
+    if (input.remotePreference !== undefined) update.remote_preference = input.remotePreference;
+    if (input.allowLikes !== undefined) update.allow_likes = input.allowLikes;
+    if (input.allowComments !== undefined) update.allow_comments = input.allowComments;
+    if (input.allowReshares !== undefined) update.allow_reshares = input.allowReshares;
+    if (input.allowMessagesFrom !== undefined) update.allow_messages_from = input.allowMessagesFrom;
+    if (input.allowCallsFrom !== undefined) update.allow_calls_from = input.allowCallsFrom;
 
     const { data, error } = await supabase
       .from("profiles")

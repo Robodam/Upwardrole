@@ -25,12 +25,12 @@ export default async function AppLayout({
     redirect("/login");
   }
 
-  const [profileRes, subRes, securitySettings, mfaCookieOk, aalRes, factorsRes, adminRole] =
+  const [initialProfileRes, subRes, securitySettings, mfaCookieOk, aalRes, factorsRes, adminRole] =
     await Promise.all([
       supabase
         .from("profiles")
         .select(
-          "full_name, email, avatar_url, default_target_region, onboarding_completed, welcome_seen_at, tour_completed_at, tour_dismissed_at, tour_current_step, tour_paused"
+          "full_name, email, avatar_url, default_target_region, onboarding_completed, welcome_seen_at, tour_completed_at, tour_dismissed_at, tour_current_step, tour_paused, account_status, status_reason"
         )
         .eq("id", user.id)
         .single(),
@@ -45,6 +45,18 @@ export default async function AppLayout({
       supabase.auth.mfa.listFactors(),
       getAdminRoleForUser(user.id),
     ]);
+
+  // Graceful fallback before migration 0008 adds account_status / status_reason
+  const profileRes =
+    initialProfileRes.error?.code === "42703"
+      ? await supabase
+          .from("profiles")
+          .select(
+            "full_name, email, avatar_url, default_target_region, onboarding_completed, welcome_seen_at, tour_completed_at, tour_dismissed_at, tour_current_step, tour_paused"
+          )
+          .eq("id", user.id)
+          .single()
+      : initialProfileRes;
 
   const hasVerifiedTotp = (factorsRes.data?.totp ?? []).some(
     (f) => f.status === "verified"
@@ -68,6 +80,33 @@ export default async function AppLayout({
       redirect("/mfa-verify?next=/overview");
     }
     redirect("/login?reason=session_expired");
+  }
+
+  // Enforce account moderation status server-side (suspended / blocked / banned)
+  const accountStatus = (profileRes.data as Record<string, unknown> | null)?.account_status as
+    | string
+    | undefined;
+  const statusReason = (profileRes.data as Record<string, unknown> | null)?.status_reason as
+    | string
+    | undefined;
+  if (
+    accountStatus &&
+    accountStatus !== "active" &&
+    !adminRole
+  ) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-ur-canvas p-6">
+        <div className="w-full max-w-md space-y-3 rounded-2xl border border-ur-rose/40 bg-ur-surface p-6 text-center shadow-sm">
+          <h1 className="font-display text-xl font-bold text-ur-ink">
+            Account {accountStatus}
+          </h1>
+          <p className="text-sm text-ur-slate">
+            {statusReason ||
+              "Your account access has been restricted by platform moderation. Contact support if you believe this is a mistake."}
+          </p>
+        </div>
+      </div>
+    );
   }
 
   const regionCode = (profileRes.data?.default_target_region ?? "GB") as RegionCode;

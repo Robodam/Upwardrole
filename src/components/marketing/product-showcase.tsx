@@ -246,7 +246,7 @@ export function ProductShowcase() {
                   <div className="mr-auto max-w-[88%] space-y-2 rounded-xl border border-ur-border bg-ur-canvas px-4 py-3 text-xs leading-relaxed text-ur-ink">
                     <div className="flex items-center gap-1.5 font-semibold text-ur-emerald-text">
                       <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                      AI Coach · Resume Studio context
+                      UR Coach · Resume Studio context
                     </div>
                     <p>
                       Highlight triage under pressure, shift handovers, escalation resolution, and

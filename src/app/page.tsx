@@ -60,15 +60,15 @@ const FEATURES = [
   },
   {
     icon: Globe2,
-    title: "9-Region Engine",
-    body: "Choose a different target country per application — adapting spelling, paper size, dates, and section guidance without rewriting your profile.",
+    title: "Regional Preferences Engine",
+    body: "Set your country, language, currency, timezone, date/time format, and target CV rules independently of your browser locale.",
     tag: "Global",
   },
   {
     icon: MessageSquareText,
-    title: "Interview Coach + AI Rail",
-    body: "Practise one role-specific question at a time with STAR coaching, structured feedback, saved reports, and a persistent streaming AI Coach.",
-    tag: "Practice room",
+    title: "UR Coach & Live Calls",
+    body: "Practise interviews with STAR feedback, message connections with emojis, stickers & reactions, start 1:1 or group audio/video calls, and lean on UR Coach everywhere.",
+    tag: "Connected",
   },
 ];
 
@@ -94,8 +94,8 @@ const STEPS = [
   {
     step: "04",
     icon: MessageSquareText,
-    title: "Prepare and Apply",
-    body: "Export clean PDF/DOCX files and practise targeted interviews before you meet the team.",
+    title: "Network, Share & Protect",
+    body: "Control likes, comments, reshares, and calls on your own content while connecting through a safe, moderated platform.",
   },
 ];
 
@@ -462,7 +462,7 @@ export default function LandingPage() {
                 perks: [
                   "Multiple independent applications",
                   "Saved & locked CV version history",
-                  "Full streaming AI Coach & TrustCheck",
+                  "Full streaming UR Coach & TrustCheck",
                   "Selectable PDF & semantic DOCX export",
                 ],
                 cta: "Start with Pro",

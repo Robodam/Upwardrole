@@ -24,7 +24,7 @@ export default function HelpPage() {
             </CardTitle>
             <CardDescription>
               Revisit the walkthrough covering your dashboard, Career Profile, Resume Studio, Job
-              Match, ATS &amp; TrustCheck, Interview Coach, Marketplace, AI Coach, Security, and
+              Match, ATS &amp; TrustCheck, Interview Coach, Marketplace, UR Coach, Security, and
               Billing.
             </CardDescription>
           </div>

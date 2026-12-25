@@ -17,12 +17,12 @@ import {
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
-import { PRIMARY_NAV, SECONDARY_NAV } from "@/components/layout/nav-config";
+import { PRIMARY_NAV, SECONDARY_NAV, TOP_SOCIAL_NAV } from "@/components/layout/nav-config";
+import { ProfileAccountMenu } from "@/components/layout/profile-account-menu";
 import { AiCoachPanel } from "@/components/assistant/ai-coach-panel";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { SessionInactivityMonitor } from "@/components/auth/session-inactivity-monitor";
 import { GlobalSearchTrigger } from "@/components/search/global-search";
-import { LanguageSwitcher } from "@/components/i18n/language-switcher";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { FloatingMessagesDock } from "@/components/messages/floating-messages-dock";
 import { MembershipBadge } from "@/components/membership/membership-badge";
@@ -83,11 +83,13 @@ function getInitials(name: string, email: string): string {
 
 function SidebarContent({
   user,
+  liveAvatarUrl,
   collapsed = false,
   onToggleCollapse,
   onNavigate,
 }: {
   user?: ShellUser;
+  liveAvatarUrl?: string | null;
   collapsed?: boolean;
   onToggleCollapse?: () => void;
   onNavigate?: () => void;
@@ -95,6 +97,7 @@ function SidebarContent({
   const pathname = usePathname();
   const { t } = useLanguage();
   const displayName = user?.fullName || user?.email || "UpwardRole member";
+  const avatarUrl = liveAvatarUrl !== undefined ? liveAvatarUrl : user?.avatarUrl;
   const metaLine = user
     ? `${user.regionLabel} · ${user.planLabel}`
     : "UK (en-GB) · Free";
@@ -197,7 +200,7 @@ function SidebarContent({
         <div className="my-2.5 border-t border-ur-border pt-2.5">
           {!collapsed && (
             <p className="mb-1 px-2.5 text-[10px] font-semibold tracking-wider text-ur-slate uppercase">
-              Settings
+              Resources
             </p>
           )}
           {SECONDARY_NAV.map((item) => {
@@ -320,17 +323,19 @@ function SidebarContent({
             collapsed && "flex-col justify-center gap-1"
           )}
         >
-          <span
-            aria-hidden="true"
-            className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--ur-accent-bg)] font-display text-xs font-semibold text-[var(--ur-accent-fg)]"
+          <Link
+            href="/career-profile"
+            onClick={onNavigate}
+            aria-label="Open Career Profile"
+            className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--ur-accent-bg)] font-display text-xs font-semibold text-[var(--ur-accent-fg)] ring-1 ring-ur-border transition-transform hover:scale-105"
           >
-            {user?.avatarUrl ? (
+            {avatarUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" />
+              <img src={avatarUrl} alt={displayName} className="h-full w-full object-cover" />
             ) : (
               getInitials(user?.fullName ?? "", user?.email ?? "")
             )}
-          </span>
+          </Link>
           {!collapsed && (
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
@@ -359,12 +364,20 @@ export function AppShell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const { t } = useLanguage();
   const mobileNavOpen = useUiStore((s) => s.mobileNavOpen);
   const setMobileNavOpen = useUiStore((s) => s.setMobileNavOpen);
   const toggleAssistant = useUiStore((s) => s.toggleAssistant);
   const assistantOpen = useUiStore((s) => s.assistantOpen);
   const [sidebarCollapsed, setSidebarCollapsed] = React.useState(false);
   const [mfaInviteOpen, setMfaInviteOpen] = React.useState(false);
+  const [liveAvatarUrl, setLiveAvatarUrl] = React.useState<string | null | undefined>(
+    user?.avatarUrl
+  );
+  const [unreadCounts, setUnreadCounts] = React.useState<{
+    notifications: number;
+    messages: number;
+  }>({ notifications: 0, messages: 0 });
   const [welcomeComplete, setWelcomeComplete] = React.useState(
     Boolean(
       onboardingState?.welcomeSeenAt ||
@@ -372,6 +385,59 @@ export function AppShell({
         onboardingState?.tourDismissedAt
     )
   );
+
+  React.useEffect(() => {
+    setLiveAvatarUrl(user?.avatarUrl);
+  }, [user?.avatarUrl]);
+
+  // Refresh sidebar & header profile image immediately on upload/removal
+  React.useEffect(() => {
+    function onProfileUpdated(e: Event) {
+      const detail = (e as CustomEvent<{ avatarUrl?: string | null }>).detail;
+      if (detail && "avatarUrl" in detail) {
+        setLiveAvatarUrl(detail.avatarUrl ?? null);
+      }
+    }
+    window.addEventListener("upwardrole:profile-updated", onProfileUpdated);
+    return () => window.removeEventListener("upwardrole:profile-updated", onProfileUpdated);
+  }, []);
+
+  // Load unread counts for top-right Notifications & Messages icons
+  React.useEffect(() => {
+    let active = true;
+    async function fetchBadges() {
+      try {
+        const [notifRes, msgRes] = await Promise.all([
+          fetch("/api/v1/notifications"),
+          fetch("/api/v1/messages"),
+        ]);
+        if (!active) return;
+        let notifCount = 0;
+        let msgCount = 0;
+        if (notifRes.ok) {
+          const nj = await notifRes.json();
+          notifCount = (nj.data?.notifications ?? []).filter(
+            (n: { is_read?: boolean }) => !n.is_read
+          ).length;
+        }
+        if (msgRes.ok) {
+          const mj = await msgRes.json();
+          msgCount = (mj.data?.conversations ?? []).filter(
+            (c: { unread?: boolean }) => Boolean(c.unread)
+          ).length;
+        }
+        setUnreadCounts({ notifications: notifCount, messages: msgCount });
+      } catch {
+        // Silent
+      }
+    }
+    void fetchBadges();
+    const interval = window.setInterval(fetchBadges, 60_000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, [pathname]);
 
   // Show optional MFA invitation once, politely after welcome/tour isn't blocking
   React.useEffect(() => {
@@ -413,6 +479,7 @@ export function AppShell({
       >
         <SidebarContent
           user={user}
+          liveAvatarUrl={liveAvatarUrl}
           collapsed={sidebarCollapsed}
           onToggleCollapse={toggleSidebar}
         />
@@ -450,7 +517,11 @@ export function AppShell({
               >
                 <X className="h-5 w-5" aria-hidden="true" />
               </button>
-              <SidebarContent user={user} onNavigate={() => setMobileNavOpen(false)} />
+              <SidebarContent
+                user={user}
+                liveAvatarUrl={liveAvatarUrl}
+                onNavigate={() => setMobileNavOpen(false)}
+              />
             </motion.div>
           </div>
         )}
@@ -478,43 +549,80 @@ export function AppShell({
               <BrandLogo />
             </Link>
           </div>
-          <div className="flex items-center gap-1.5">
-            <LanguageSwitcher className="max-w-[92px] px-1.5" />
+          <div className="flex items-center gap-1">
+            {TOP_SOCIAL_NAV.slice(2).map((item) => {
+              const Icon = item.icon;
+              const badge =
+                item.href === "/notifications"
+                  ? unreadCounts.notifications
+                  : item.href === "/messages"
+                    ? unreadCounts.messages
+                    : 0;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-label={item.label}
+                  className="relative inline-flex h-8 w-8 items-center justify-center rounded-lg text-ur-slate hover:bg-ur-surface-muted hover:text-ur-ink"
+                >
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                  {badge > 0 && (
+                    <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-ur-emerald px-1 text-[9px] font-bold text-white">
+                      {badge > 9 ? "9+" : badge}
+                    </span>
+                  )}
+                </Link>
+              );
+            })}
             <ThemeToggle />
-            <Button asChild size="sm">
-              <Link href="/applications/new">
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                New
-              </Link>
-            </Button>
+            <ProfileAccountMenu user={user} liveAvatarUrl={liveAvatarUrl} />
           </div>
         </header>
 
-        {/* Desktop top utility strip */}
-        <div className="sticky top-0 z-20 hidden h-14 items-center justify-between border-b border-ur-border bg-ur-surface/90 px-6 backdrop-blur-md md:flex">
-          <button
-            type="button"
-            onClick={toggleSidebar}
-            aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-            aria-expanded={!sidebarCollapsed}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-ur-border bg-ur-canvas px-2.5 text-xs font-medium text-ur-slate transition-colors hover:border-ur-emerald/40 hover:text-ur-ink"
-          >
-            {sidebarCollapsed ? (
-              <>
-                <PanelLeftOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Expand menu</span>
-              </>
-            ) : (
-              <>
-                <PanelLeftClose className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Collapse menu</span>
-              </>
-            )}
-          </button>
+        {/* Desktop top utility strip — streamlined with top-right social icons & profile dropdown */}
+        <div className="sticky top-0 z-20 hidden h-14 items-center justify-between gap-3 border-b border-ur-border bg-ur-surface/90 px-6 backdrop-blur-md md:flex">
           <div className="flex items-center gap-2">
             <GlobalSearchTrigger />
-            <LanguageSwitcher className="inline-flex" />
-            <ThemeToggle showLabel />
+          </div>
+          <div className="flex items-center gap-1.5">
+            {/* Network, Community, Messages, Notifications moved to top-right */}
+            <nav aria-label="Social and communication navigation" className="flex items-center gap-1">
+              {TOP_SOCIAL_NAV.map((item) => {
+                const Icon = item.icon;
+                const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
+                const badge =
+                  item.href === "/notifications"
+                    ? unreadCounts.notifications
+                    : item.href === "/messages"
+                      ? unreadCounts.messages
+                      : 0;
+                const label = NAV_LABEL_KEYS[item.href] ? t(NAV_LABEL_KEYS[item.href]!) : item.label;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    title={label}
+                    aria-label={badge > 0 ? `${label} (${badge} unread)` : label}
+                    className={cn(
+                      "relative inline-flex h-9 w-9 items-center justify-center rounded-xl transition-colors",
+                      isActive
+                        ? "bg-[var(--ur-accent-bg)] text-[var(--ur-accent-fg)]"
+                        : "text-ur-slate hover:bg-ur-surface-muted hover:text-ur-ink"
+                    )}
+                  >
+                    <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                    {badge > 0 && (
+                      <span className="absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-ur-emerald px-1 text-[9px] font-bold text-white shadow-xs">
+                        {badge > 9 ? "9+" : badge}
+                      </span>
+                    )}
+                  </Link>
+                );
+              })}
+            </nav>
+
+            <span className="mx-1 h-5 w-px bg-ur-border" aria-hidden="true" />
+            <ThemeToggle />
             <Button
               variant="outline"
               size="sm"
@@ -523,8 +631,9 @@ export function AppShell({
               className="hidden lg:inline-flex"
             >
               <Sparkles className="h-3.5 w-3.5 text-ur-emerald-text" aria-hidden="true" />
-              {assistantOpen ? "Hide AI Coach" : "Open AI Coach"}
+              {assistantOpen ? "Hide UR Coach" : "UR Coach"}
             </Button>
+            <ProfileAccountMenu user={user} liveAvatarUrl={liveAvatarUrl} />
           </div>
         </div>
 

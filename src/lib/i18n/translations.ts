@@ -88,7 +88,7 @@ const BASE_EN: Record<TranslationKey, string> = {
   "app.newApplication": "New application",
   "app.searchPlaceholder": "Search UpwardRole...",
   "chat.title": "Messages",
-  "chat.aiCoach": "AI Coach",
+  "chat.aiCoach": "UR Coach",
 };
 
 export const TRANSLATIONS: Record<AppLanguage, Record<TranslationKey, string>> = {
@@ -245,7 +245,7 @@ export const TRANSLATIONS: Record<AppLanguage, Record<TranslationKey, string>> =
     "app.newApplication": "Nieuwe sollicitatie",
     "app.searchPlaceholder": "Zoek in UpwardRole...",
     "chat.title": "Berichten",
-    "chat.aiCoach": "AI Coach",
+    "chat.aiCoach": "UR Coach",
   },
   pt: {
     "nav.home": "Início",

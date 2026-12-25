@@ -264,7 +264,7 @@ export default function InterviewCentrePage() {
           </CardHeader>
           <CardContent>
             <Button asChild className="w-full">
-              <Link href="/interview-coach">Open AI Interview Coach</Link>
+              <Link href="/interview-coach">Open UR Interview Coach</Link>
             </Button>
           </CardContent>
         </Card>

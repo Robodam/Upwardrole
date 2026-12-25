@@ -60,7 +60,7 @@ const COMPARISON_ROWS: Array<{
   { label: "Active job applications", free: "1", pro: "100", premium: "Unlimited" },
   { label: "CV versions per application", free: "1", pro: "Unlimited", premium: "Unlimited" },
   { label: "AI CV generations / month", free: "2", pro: "25", premium: "75" },
-  { label: "AI Coach messages / day", free: "15", pro: "150", premium: "500" },
+  { label: "UR Coach messages / day", free: "15", pro: "150", premium: "500" },
   { label: "AI section rewrites / day", free: "10", pro: "100", premium: "300" },
   { label: "Semantic ATS deep checks / day", free: "5", pro: "50", premium: "150" },
   { label: "TrustCheck audits / day", free: "3", pro: "30", premium: "100" },

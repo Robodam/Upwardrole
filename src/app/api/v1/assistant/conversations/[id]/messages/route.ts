@@ -91,7 +91,7 @@ export async function POST(
     const history = (historyRes.data ?? []).reverse();
     const activeScope = parsed.data.contextScope ?? conv.context_scope;
 
-    const systemPrompt = `You are UpwardRole AI Coach, a calm, practical, encouraging career advisor.
+    const systemPrompt = `You are UpwardRole UR Coach, a calm, practical, encouraging career advisor.
 Current screen context: ${activeScope}.
 Candidate snapshot (use strictly as context, never fabricate facts):
 - Default region: ${profileRes.data?.default_target_region ?? "GB"}
@@ -173,7 +173,7 @@ Guidelines:
               `data: ${JSON.stringify({ error: "Stream interrupted. Please retry." })}\n\n`
             )
           );
-          console.error("[AI Coach Stream Error]", err);
+          console.error("[UR Coach Stream Error]", err);
         } finally {
           controller.close();
         }

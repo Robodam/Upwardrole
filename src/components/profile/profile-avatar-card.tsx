@@ -41,6 +41,11 @@ export function ProfileAvatarCard({
     }
     setAvatarUrl(url);
     onUpdated?.(url);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("upwardrole:profile-updated", { detail: { avatarUrl: url } })
+      );
+    }
   }
 
   async function handleUpload(e: React.ChangeEvent<HTMLInputElement>) {

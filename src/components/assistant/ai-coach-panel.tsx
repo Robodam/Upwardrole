@@ -120,7 +120,7 @@ function CoachBody({ onClose }: { onClose: () => void }) {
       );
 
       if (!res.ok || !res.body) {
-        throw new Error("Could not reach AI Coach. Please try again.");
+        throw new Error("Could not reach UR Coach. Please try again.");
       }
 
       const reader = res.body.getReader();
@@ -175,7 +175,7 @@ function CoachBody({ onClose }: { onClose: () => void }) {
           </span>
           <div>
             <p className="font-display text-sm font-semibold leading-none text-ur-ink">
-              AI Coach
+              UR Coach
             </p>
             <p className="mt-1 text-xs text-ur-slate">
               {SCOPE_LABELS[scope] ?? "Workspace context"}
@@ -197,7 +197,7 @@ function CoachBody({ onClose }: { onClose: () => void }) {
             variant="ghost"
             size="icon"
             onClick={onClose}
-            aria-label="Collapse AI Coach"
+            aria-label="Collapse UR Coach"
             className="h-8 w-8 text-ur-slate hover:text-ur-ink"
           >
             <PanelRightClose className="hidden h-4 w-4 lg:block" aria-hidden="true" />
@@ -287,7 +287,7 @@ function CoachBody({ onClose }: { onClose: () => void }) {
       >
         <div className="flex items-end gap-2">
           <label htmlFor="ai-coach-input" className="sr-only">
-            Ask AI Coach
+            Ask UR Coach
           </label>
           <textarea
             id="ai-coach-input"
@@ -307,7 +307,7 @@ function CoachBody({ onClose }: { onClose: () => void }) {
             type="submit"
             size="icon"
             disabled={!draft.trim() || streaming}
-            aria-label="Send message to AI Coach"
+            aria-label="Send message to UR Coach"
             className="h-10 w-10 shrink-0"
           >
             {streaming ? (
@@ -343,7 +343,7 @@ export function AiCoachPanel() {
         <Button
           onClick={toggleAssistant}
           aria-expanded={assistantOpen}
-          aria-label={assistantOpen ? "Close AI Coach" : "Open AI Coach"}
+          aria-label={assistantOpen ? "Close UR Coach" : "Open UR Coach"}
           className="h-12 rounded-full px-5 shadow-[0_12px_32px_rgba(23,76,60,0.28)] transition-transform duration-150 hover:-translate-y-0.5 active:scale-95"
         >
           {assistantOpen ? (
@@ -354,7 +354,7 @@ export function AiCoachPanel() {
           ) : (
             <>
               <Sparkles className="h-4 w-4" aria-hidden="true" />
-              <span>AI Coach</span>
+              <span>UR Coach</span>
             </>
           )}
         </Button>
@@ -364,7 +364,7 @@ export function AiCoachPanel() {
       <AnimatePresence>
         {assistantOpen && (
           <motion.aside
-            aria-label="Contextual AI Coach"
+            aria-label="Contextual UR Coach"
             initial={{ opacity: 0, y: 18, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 18, scale: 0.96 }}
@@ -382,7 +382,7 @@ export function AiCoachPanel() {
           <motion.div
             role="dialog"
             aria-modal="true"
-            aria-label="AI Coach"
+            aria-label="UR Coach"
             initial={{ opacity: 0, y: "100%" }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: "100%" }}

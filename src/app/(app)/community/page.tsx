@@ -1,8 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { Flag, Heart, Image as ImageIcon, Loader2, MessageSquare, Repeat2, Trash2, Video, X } from "lucide-react";
+import { Copy, Flag, Heart, Image as ImageIcon, Loader2, MessageSquare, Repeat2, Trash2, Video, X } from "lucide-react";
 import { WorkspaceHeader } from "@/components/layout/placeholder-workspace";
+import { EmojiStickerPicker } from "@/components/messaging/emoji-sticker-picker";
+import { copyTextSafely, handleSafePaste } from "@/lib/sanitize/paste";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,6 +23,9 @@ interface PostRow {
   reshares_count: number;
   created_at: string;
   canDelete: boolean;
+  canLike?: boolean;
+  canComment?: boolean;
+  canReshare?: boolean;
   comments: Array<{ id: string; authorName: string; body: string; created_at: string }>;
 }
 
@@ -114,7 +119,8 @@ export default function CommunityPage() {
               rows={3}
               value={body}
               onChange={(e) => setBody(e.target.value)}
-              placeholder="Share a career milestone, learning resource, photo, or video..."
+              onPaste={(e) => handleSafePaste(e, body, setBody, 5000)}
+              placeholder="Share or paste a career milestone, learning resource, photo, or video..."
               className="w-full rounded-[10px] border border-ur-border bg-ur-canvas p-3 text-sm"
             />
             {uploadErr && <p className="text-xs text-[var(--ur-rose-text)]">{uploadErr}</p>}
@@ -148,6 +154,10 @@ export default function CommunityPage() {
                   Video
                   <input type="file" accept="video/mp4,video/webm,video/quicktime" onChange={handleMediaUpload} className="hidden" />
                 </label>
+                <EmojiStickerPicker
+                  allowStickers={false}
+                  onSelectEmoji={(emoji) => setBody((b) => `${b}${emoji}`)}
+                />
                 <select
                   value={postType}
                   onChange={(e) => setPostType(e.target.value)}
@@ -222,6 +232,8 @@ export default function CommunityPage() {
                   <Button
                     size="sm"
                     variant="ghost"
+                    disabled={p.canLike === false}
+                    title={p.canLike === false ? "Author disabled likes" : "Like post"}
                     onClick={async () => {
                       await fetch("/api/v1/community", {
                         method: "POST",
@@ -240,6 +252,8 @@ export default function CommunityPage() {
                   <Button
                     size="sm"
                     variant="ghost"
+                    disabled={p.canReshare === false}
+                    title={p.canReshare === false ? "Author disabled reshares" : "Reshare post"}
                     onClick={async () => {
                       await fetch("/api/v1/community", {
                         method: "POST",
@@ -250,6 +264,14 @@ export default function CommunityPage() {
                     }}
                   >
                     <Repeat2 className="h-3.5 w-3.5" /> {p.reshares_count}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => void copyTextSafely(p.body)}
+                    title="Copy post text"
+                  >
+                    <Copy className="h-3.5 w-3.5" /> Copy
                   </Button>
                   <Button
                     size="sm"
@@ -278,29 +300,40 @@ export default function CommunityPage() {
                   </div>
                 )}
 
-                <form
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    const text = (commentDrafts[p.id] ?? "").trim();
-                    if (!text) return;
-                    await fetch("/api/v1/community", {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ action: "comment", postId: p.id, body: text }),
-                    });
-                    setCommentDrafts((prev) => ({ ...prev, [p.id]: "" }));
-                    load();
-                  }}
-                  className="flex gap-2"
-                >
-                  <input
-                    value={commentDrafts[p.id] ?? ""}
-                    onChange={(e) => setCommentDrafts((prev) => ({ ...prev, [p.id]: e.target.value }))}
-                    placeholder="Add a comment..."
-                    className="h-8 flex-1 rounded-lg border border-ur-border bg-ur-canvas px-2.5 text-xs"
-                  />
-                  <Button size="sm" variant="outline" type="submit">Post</Button>
-                </form>
+                {p.canComment === false ? (
+                  <p className="text-[11px] text-ur-slate">
+                    Comments are turned off by the author.
+                  </p>
+                ) : (
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      const text = (commentDrafts[p.id] ?? "").trim();
+                      if (!text) return;
+                      await fetch("/api/v1/community", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ action: "comment", postId: p.id, body: text }),
+                      });
+                      setCommentDrafts((prev) => ({ ...prev, [p.id]: "" }));
+                      load();
+                    }}
+                    className="flex gap-2"
+                  >
+                    <input
+                      value={commentDrafts[p.id] ?? ""}
+                      onChange={(e) => setCommentDrafts((prev) => ({ ...prev, [p.id]: e.target.value }))}
+                      onPaste={(e) =>
+                        handleSafePaste(e, commentDrafts[p.id] ?? "", (next) =>
+                          setCommentDrafts((prev) => ({ ...prev, [p.id]: next }))
+                        , 1500)
+                      }
+                      placeholder="Add a comment..."
+                      className="h-8 flex-1 rounded-lg border border-ur-border bg-ur-canvas px-2.5 text-xs"
+                    />
+                    <Button size="sm" variant="outline" type="submit">Post</Button>
+                  </form>
+                )}
               </CardContent>
             </Card>
           );

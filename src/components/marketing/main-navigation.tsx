@@ -6,7 +6,6 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, Menu, X } from "lucide-react";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
-import { LanguageSwitcher } from "@/components/i18n/language-switcher";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { Button } from "@/components/ui/button";
 import { UR_EASE } from "@/components/motion/motion-primitives";
@@ -69,7 +68,6 @@ export function MainNavigation() {
         </nav>
 
         <div className="flex items-center gap-2">
-          <LanguageSwitcher className="hidden sm:inline-flex" />
           <ThemeToggle />
           <Button variant="ghost" size="sm" asChild className="hidden sm:inline-flex">
             <Link href="/login">{t("nav.signin")}</Link>
@@ -106,9 +104,6 @@ export function MainNavigation() {
             className="overflow-hidden border-b border-ur-border bg-ur-surface lg:hidden"
           >
             <nav className="mx-auto flex max-w-6xl flex-col gap-1 px-5 py-4">
-              <div className="mb-2">
-                <LanguageSwitcher />
-              </div>
               {NAV_LINKS.map((link) => (
                 <Link
                   key={link.key}

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { BrandLogo } from "@/components/brand/brand-logo";
+import { LanguageSwitcher } from "@/components/i18n/language-switcher";
 
 export function SiteFooter() {
   return (
@@ -34,7 +35,7 @@ export function SiteFooter() {
             <li><Link href="/overview" className="hover:text-ur-ink">Overview</Link></li>
             <li><Link href="/career-profile" className="hover:text-ur-ink">Career Profile</Link></li>
             <li><Link href="/resume-studio" className="hover:text-ur-ink">Resume Studio</Link></li>
-            <li><Link href="/interview-coach" className="hover:text-ur-ink">Interview Coach</Link></li>
+            <li><Link href="/interview-coach" className="hover:text-ur-ink">UR Coach</Link></li>
           </ul>
         </div>
 
@@ -52,9 +53,13 @@ export function SiteFooter() {
       </div>
 
       <div className="border-t border-ur-border">
-        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-2 px-5 py-5 text-xs text-ur-slate sm:flex-row sm:items-center sm:px-6">
-          <p>© {new Date().getFullYear()} UpwardRole. All rights reserved.</p>
-          <p>Protected by Row Level Security · UK &amp; Global conventions</p>
+        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-3 px-5 py-5 text-xs text-ur-slate sm:flex-row sm:items-center sm:px-6">
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
+            <p>© {new Date().getFullYear()} UpwardRole. All rights reserved.</p>
+            <span className="hidden sm:inline" aria-hidden="true">·</span>
+            <p>Protected by Row Level Security · UK &amp; Global conventions</p>
+          </div>
+          <LanguageSwitcher className="shrink-0" />
         </div>
       </div>
     </footer>

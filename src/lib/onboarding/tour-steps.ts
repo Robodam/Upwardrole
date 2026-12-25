@@ -103,7 +103,7 @@ export const GUIDED_TOUR_STEPS: TourStep[] = [
     id: "ai-assistant",
     title: "8. AI Career Assistant",
     description:
-      "Your floating AI Coach stays within reach on every page to answer career questions, explain ATS feedback, or draft suggestions.",
+      "Your floating UR Coach stays within reach on every page to answer career questions, explain ATS feedback, or draft suggestions.",
     highlights: [
       "Context-aware guidance scoped to the tool you are viewing",
       "Suggestions never overwrite your saved CV without approval",

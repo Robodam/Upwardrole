@@ -17,6 +17,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { UR_EASE } from "@/components/motion/motion-primitives";
+import { EmojiStickerPicker, StickerBadge } from "@/components/messaging/emoji-sticker-picker";
+import { handleSafePaste } from "@/lib/sanitize/paste";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { useUiStore } from "@/lib/stores/ui-store";
 import { cn } from "@/lib/utils";
@@ -36,6 +38,7 @@ interface MsgRow {
   attachment_url?: string | null;
   attachment_type?: "image" | "video" | "document" | null;
   attachment_name?: string | null;
+  sticker_id?: string | null;
 }
 
 interface DirectoryPerson {
@@ -194,7 +197,7 @@ export function FloatingMessagesDock() {
 
   return (
     <>
-      {/* Fixed bottom docked Messages launcher right beside AI Coach */}
+      {/* Fixed bottom docked Messages launcher right beside UR Coach */}
       <div className="fixed right-[168px] bottom-5 z-40 sm:right-[188px]">
         <Button
           variant="outline"
@@ -380,6 +383,7 @@ export function FloatingMessagesDock() {
                               : "border border-ur-border bg-ur-canvas text-ur-ink"
                           )}
                         >
+                          {m.sticker_id && <StickerBadge stickerId={m.sticker_id} compact />}
                           {m.attachment_url && m.attachment_type === "image" && (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img
@@ -454,9 +458,28 @@ export function FloatingMessagesDock() {
                       className="hidden"
                     />
                   </label>
+                  <EmojiStickerPicker
+                    onSelectEmoji={(emoji) => setDraft((d) => `${d}${emoji}`)}
+                    onSelectSticker={async (sticker) => {
+                      if (!activeConv) return;
+                      await fetch("/api/v1/messages", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          action: "send_message",
+                          conversationId: activeConv.id,
+                          body: "",
+                          stickerId: sticker.id,
+                          messageType: "sticker",
+                        }),
+                      });
+                      await loadConversations(activeConv.id);
+                    }}
+                  />
                   <input
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
+                    onPaste={(e) => handleSafePaste(e, draft, setDraft, 4000)}
                     placeholder="Write a message..."
                     className="h-9 flex-1 rounded-lg border border-ur-border bg-ur-canvas px-2.5 text-xs text-ur-ink focus:border-ur-emerald focus:outline-none"
                   />

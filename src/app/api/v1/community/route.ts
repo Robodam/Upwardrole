@@ -35,6 +35,27 @@ const actionSchema = z.discriminatedUnion("action", [
   }),
 ]);
 
+async function isAllowedByAuthorRule(
+  admin: ReturnType<typeof createAdminClient>,
+  authorId: string,
+  actorId: string | null,
+  rule: string | null | undefined
+): Promise<boolean> {
+  if (!actorId) return false;
+  if (authorId === actorId) return true;
+  if (!rule || rule === "everyone") return true;
+  if (rule === "nobody") return false;
+  // connections-only
+  const { data } = await admin
+    .from("user_connections")
+    .select("user_a_id")
+    .or(
+      `and(user_a_id.eq.${authorId},user_b_id.eq.${actorId}),and(user_a_id.eq.${actorId},user_b_id.eq.${authorId})`
+    )
+    .maybeSingle();
+  return Boolean(data);
+}
+
 export async function GET() {
   try {
     const supabase = await createClient();
@@ -55,7 +76,11 @@ export async function GET() {
       return jsonSuccess({ posts: [], likedIds: [], migrationPending: true });
     }
 
-    const list = posts ?? [];
+    // Filter out admin-hidden or soft-deleted posts if migration 0008 columns exist
+    const list = (posts ?? []).filter(
+      (p) => !p.is_hidden && !p.deleted_at
+    );
+
     const authorIds = Array.from(
       new Set([
         ...list.map((p) => p.author_user_id),
@@ -65,14 +90,35 @@ export async function GET() {
       ])
     );
 
-    const { data: profs } =
-      authorIds.length > 0
-        ? await admin
-            .from("profiles")
-            .select("id, full_name, headline")
-            .in("id", authorIds)
-        : { data: [] };
-    const profMap = new Map((profs ?? []).map((p) => [p.id, p]));
+    // Fetch profiles gracefully whether or not migration 0008 columns exist
+    let profs: Array<Record<string, unknown>> = [];
+    if (authorIds.length > 0) {
+      const pRes = await admin
+        .from("profiles")
+        .select("id, full_name, headline, avatar_url, allow_likes, allow_comments, allow_reshares")
+        .in("id", authorIds);
+      if (pRes.error?.code === "42703") {
+        const fallback = await admin
+          .from("profiles")
+          .select("id, full_name, headline, avatar_url")
+          .in("id", authorIds);
+        profs = fallback.data ?? [];
+      } else {
+        profs = pRes.data ?? [];
+      }
+    }
+    const profMap = new Map(profs.map((p) => [p.id as string, p]));
+
+    let connectionSet = new Set<string>();
+    if (user) {
+      const { data: conns } = await admin
+        .from("user_connections")
+        .select("user_a_id, user_b_id")
+        .or(`user_a_id.eq.${user.id},user_b_id.eq.${user.id}`);
+      connectionSet = new Set(
+        (conns ?? []).map((c) => (c.user_a_id === user.id ? c.user_b_id : c.user_a_id))
+      );
+    }
 
     let likedIds: string[] = [];
     if (user && list.length > 0) {
@@ -83,19 +129,35 @@ export async function GET() {
       likedIds = (likes ?? []).map((l) => l.post_id);
     }
 
+    const canDo = (authorId: string, rule: unknown): boolean => {
+      if (!user) return false;
+      if (authorId === user.id) return true;
+      const r = typeof rule === "string" ? rule : "everyone";
+      if (r === "everyone") return true;
+      if (r === "nobody") return false;
+      return connectionSet.has(authorId);
+    };
+
     return jsonSuccess({
-      posts: list.map((p) => ({
-        ...p,
-        authorName: profMap.get(p.author_user_id)?.full_name ?? "UpwardRole member",
-        authorHeadline: profMap.get(p.author_user_id)?.headline ?? "",
-        canDelete: Boolean(user && p.author_user_id === user.id),
-        comments: (p.post_comments ?? []).map(
-          (c: { id: string; author_user_id: string; body: string; created_at: string }) => ({
-            ...c,
-            authorName: profMap.get(c.author_user_id)?.full_name ?? "Member",
-          })
-        ),
-      })),
+      posts: list.map((p) => {
+        const author = profMap.get(p.author_user_id);
+        return {
+          ...p,
+          authorName: (author?.full_name as string | null) ?? "UpwardRole member",
+          authorHeadline: (author?.headline as string | null) ?? "",
+          authorAvatarUrl: (author?.avatar_url as string | null) ?? null,
+          canDelete: Boolean(user && p.author_user_id === user.id),
+          canLike: canDo(p.author_user_id, author?.allow_likes),
+          canComment: canDo(p.author_user_id, author?.allow_comments),
+          canReshare: canDo(p.author_user_id, author?.allow_reshares),
+          comments: (p.post_comments ?? []).map(
+            (c: { id: string; author_user_id: string; body: string; created_at: string }) => ({
+              ...c,
+              authorName: (profMap.get(c.author_user_id)?.full_name as string | null) ?? "Member",
+            })
+          ),
+        };
+      }),
       likedIds,
     });
   } catch (err) {
@@ -135,17 +197,38 @@ export async function POST(request: Request) {
     }
 
     if (d.action === "toggle_like") {
+      const { data: post } = await admin
+        .from("community_posts")
+        .select("likes_count, author_user_id")
+        .eq("id", d.postId)
+        .maybeSingle();
+      if (!post) throw new AppError("NOT_FOUND", "Post not found.", 404);
+
+      // Server-side enforcement of author's allow_likes content control
+      const { data: author } = await admin
+        .from("profiles")
+        .select("allow_likes")
+        .eq("id", post.author_user_id)
+        .maybeSingle();
+      const allowed = await isAllowedByAuthorRule(
+        admin,
+        post.author_user_id,
+        user.id,
+        author?.allow_likes as string | undefined
+      );
+      if (!allowed) {
+        throw new AppError(
+          "FORBIDDEN",
+          "The author has disabled likes on their content.",
+          403
+        );
+      }
+
       const { data: existing } = await admin
         .from("post_likes")
         .select("post_id")
         .eq("post_id", d.postId)
         .eq("user_id", user.id)
-        .maybeSingle();
-
-      const { data: post } = await admin
-        .from("community_posts")
-        .select("likes_count, author_user_id")
-        .eq("id", d.postId)
         .maybeSingle();
 
       if (existing) {
@@ -156,7 +239,7 @@ export async function POST(request: Request) {
           .eq("user_id", user.id);
         await admin
           .from("community_posts")
-          .update({ likes_count: Math.max(0, (post?.likes_count ?? 1) - 1) })
+          .update({ likes_count: Math.max(0, (post.likes_count ?? 1) - 1) })
           .eq("id", d.postId);
         return jsonSuccess({ liked: false });
       }
@@ -164,10 +247,10 @@ export async function POST(request: Request) {
       await admin.from("post_likes").insert({ post_id: d.postId, user_id: user.id });
       await admin
         .from("community_posts")
-        .update({ likes_count: (post?.likes_count ?? 0) + 1 })
+        .update({ likes_count: (post.likes_count ?? 0) + 1 })
         .eq("id", d.postId);
 
-      if (post?.author_user_id && post.author_user_id !== user.id) {
+      if (post.author_user_id && post.author_user_id !== user.id) {
         await createNotification({
           userId: post.author_user_id,
           category: "content",
@@ -180,6 +263,33 @@ export async function POST(request: Request) {
     }
 
     if (d.action === "comment") {
+      const { data: post } = await admin
+        .from("community_posts")
+        .select("comments_count, author_user_id")
+        .eq("id", d.postId)
+        .maybeSingle();
+      if (!post) throw new AppError("NOT_FOUND", "Post not found.", 404);
+
+      // Server-side enforcement of author's allow_comments content control
+      const { data: author } = await admin
+        .from("profiles")
+        .select("allow_comments")
+        .eq("id", post.author_user_id)
+        .maybeSingle();
+      const allowed = await isAllowedByAuthorRule(
+        admin,
+        post.author_user_id,
+        user.id,
+        author?.allow_comments as string | undefined
+      );
+      if (!allowed) {
+        throw new AppError(
+          "FORBIDDEN",
+          "The author has disabled comments on their content.",
+          403
+        );
+      }
+
       const { data: comment, error } = await admin
         .from("post_comments")
         .insert({
@@ -191,18 +301,12 @@ export async function POST(request: Request) {
         .single();
       if (error) throw new AppError("INTERNAL_ERROR", error.message, 500);
 
-      const { data: post } = await admin
-        .from("community_posts")
-        .select("comments_count, author_user_id")
-        .eq("id", d.postId)
-        .maybeSingle();
-
       await admin
         .from("community_posts")
-        .update({ comments_count: (post?.comments_count ?? 0) + 1 })
+        .update({ comments_count: (post.comments_count ?? 0) + 1 })
         .eq("id", d.postId);
 
-      if (post?.author_user_id && post.author_user_id !== user.id) {
+      if (post.author_user_id && post.author_user_id !== user.id) {
         await createNotification({
           userId: post.author_user_id,
           category: "content",
@@ -217,10 +321,30 @@ export async function POST(request: Request) {
     if (d.action === "reshare") {
       const { data: orig } = await admin
         .from("community_posts")
-        .select("reshares_count, body")
+        .select("reshares_count, body, author_user_id")
         .eq("id", d.postId)
         .maybeSingle();
       if (!orig) throw new AppError("NOT_FOUND", "Post not found.", 404);
+
+      // Server-side enforcement of author's allow_reshares content control
+      const { data: author } = await admin
+        .from("profiles")
+        .select("allow_reshares")
+        .eq("id", orig.author_user_id)
+        .maybeSingle();
+      const allowed = await isAllowedByAuthorRule(
+        admin,
+        orig.author_user_id,
+        user.id,
+        author?.allow_reshares as string | undefined
+      );
+      if (!allowed) {
+        throw new AppError(
+          "FORBIDDEN",
+          "The author has disabled reshares of their content.",
+          403
+        );
+      }
 
       await admin.from("community_posts").insert({
         author_user_id: user.id,

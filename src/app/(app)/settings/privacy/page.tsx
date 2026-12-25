@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { Cookie, Download, Shield } from "lucide-react";
 import { WorkspaceHeader } from "@/components/layout/placeholder-workspace";
+import { ContentControlsCard } from "@/components/settings/content-controls-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -42,8 +43,10 @@ export default function PrivacyCentrePage() {
       <WorkspaceHeader
         badge="GDPR Privacy Centre"
         title="Your data, consents & privacy rights"
-        description="Manage cookies, submit Data Subject Requests, download your data, and review connected integrations."
+        description="Manage cookies, content interaction controls, submit Data Subject Requests, download your data, and review connected integrations."
       />
+
+      <ContentControlsCard />
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card>

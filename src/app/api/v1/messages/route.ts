@@ -21,6 +21,8 @@ const postSchema = z.discriminatedUnion("action", [
     attachmentUrl: z.string().url().max(600).nullable().optional(),
     attachmentType: z.enum(["image", "video", "document"]).nullable().optional(),
     attachmentName: z.string().max(200).nullable().optional(),
+    stickerId: z.string().max(60).nullable().optional(),
+    messageType: z.enum(["text", "sticker", "call_event"]).optional().default("text"),
   }),
   z.object({
     action: z.literal("edit_message"),
@@ -175,21 +177,31 @@ export async function POST(request: Request) {
       if (!membership) throw new AppError("FORBIDDEN", "Not a member of this conversation.", 403);
 
       const cleanBody = d.body.trim();
-      if (!cleanBody && !d.attachmentUrl) {
-        throw new AppError("VALIDATION_ERROR", "Enter a message or attach a file.", 400);
+      if (!cleanBody && !d.attachmentUrl && !d.stickerId) {
+        throw new AppError("VALIDATION_ERROR", "Enter a message, sticker, or attach a file.", 400);
       }
+
+      const payload: Record<string, unknown> = {
+        conversation_id: d.conversationId,
+        sender_user_id: user.id,
+        reply_to_id: d.replyToId ?? null,
+        body:
+          cleanBody ||
+          (d.stickerId
+            ? `Sent a sticker`
+            : d.attachmentName
+              ? `Sent ${d.attachmentType ?? "file"}: ${d.attachmentName}`
+              : "Sent an attachment"),
+        attachment_url: d.attachmentUrl ?? null,
+        attachment_type: d.attachmentType ?? null,
+        attachment_name: d.attachmentName ?? null,
+      };
+      if (d.stickerId) payload.sticker_id = d.stickerId;
+      if (d.messageType && d.messageType !== "text") payload.message_type = d.messageType;
 
       const { data: msg, error } = await admin
         .from("messages")
-        .insert({
-          conversation_id: d.conversationId,
-          sender_user_id: user.id,
-          reply_to_id: d.replyToId ?? null,
-          body: cleanBody || (d.attachmentName ? `Sent ${d.attachmentType ?? "file"}: ${d.attachmentName}` : "Sent an attachment"),
-          attachment_url: d.attachmentUrl ?? null,
-          attachment_type: d.attachmentType ?? null,
-          attachment_name: d.attachmentName ?? null,
-        })
+        .insert(payload)
         .select("*")
         .single();
       if (error) throw new AppError("INTERNAL_ERROR", error.message, 500);
