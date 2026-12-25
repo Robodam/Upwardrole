@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Flag, Heart, MessageSquare, Repeat2, Trash2 } from "lucide-react";
+import { Flag, Heart, Image as ImageIcon, Loader2, MessageSquare, Repeat2, Trash2, Video, X } from "lucide-react";
 import { WorkspaceHeader } from "@/components/layout/placeholder-workspace";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,8 @@ interface PostRow {
   post_type: string;
   title: string | null;
   body: string;
+  media_url: string | null;
+  media_type: "image" | "video" | null;
   likes_count: number;
   comments_count: number;
   reshares_count: number;
@@ -28,6 +30,9 @@ export default function CommunityPage() {
   const [postType, setPostType] = React.useState("update");
   const [body, setBody] = React.useState("");
   const [visibility, setVisibility] = React.useState("public");
+  const [media, setMedia] = React.useState<{ url: string; mediaType: "image" | "video"; filename: string } | null>(null);
+  const [uploading, setUploading] = React.useState(false);
+  const [uploadErr, setUploadErr] = React.useState<string | null>(null);
   const [commentDrafts, setCommentDrafts] = React.useState<Record<string, string>>({});
 
   const load = React.useCallback(async () => {
@@ -43,15 +48,51 @@ export default function CommunityPage() {
     load();
   }, [load]);
 
+  async function handleMediaUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    setUploadErr(null);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("folder", "community");
+      const res = await fetch("/api/v1/media/upload", { method: "POST", body: fd });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error?.message ?? "Upload failed.");
+      if (json.data.mediaType !== "image" && json.data.mediaType !== "video") {
+        throw new Error("Community posts support images or videos.");
+      }
+      setMedia({
+        url: json.data.url,
+        mediaType: json.data.mediaType,
+        filename: json.data.filename,
+      });
+    } catch (err) {
+      setUploadErr(err instanceof Error ? err.message : "Could not upload media.");
+    } finally {
+      setUploading(false);
+      e.target.value = "";
+    }
+  }
+
   async function publish(e: React.FormEvent) {
     e.preventDefault();
-    if (!body.trim()) return;
+    if (!body.trim() && !media) return;
     await fetch("/api/v1/community", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "create_post", postType, body, visibility }),
+      body: JSON.stringify({
+        action: "create_post",
+        postType,
+        body: body.trim() || (media?.mediaType === "video" ? "Shared a video" : "Shared a photo"),
+        mediaUrl: media?.url ?? null,
+        mediaType: media?.mediaType ?? null,
+        visibility,
+      }),
     });
     setBody("");
+    setMedia(null);
     load();
   }
 
@@ -59,26 +100,54 @@ export default function CommunityPage() {
     <div className="space-y-6">
       <WorkspaceHeader
         badge="Community"
-        title="Professional updates, achievements & career insights"
-        description="Share career milestones, CV tips, and opportunities with the UpwardRole network."
+        title="Professional updates, photos, videos & career insights"
+        description="Share career milestones, images, videos, CV tips, and opportunities with the UpwardRole network."
       />
 
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-base">Share an update</CardTitle>
+          <CardTitle className="text-base">Share a post, photo, or video</CardTitle>
         </CardHeader>
         <CardContent>
           <form onSubmit={publish} className="space-y-3">
             <textarea
-              required
               rows={3}
               value={body}
               onChange={(e) => setBody(e.target.value)}
-              placeholder="Share a career milestone, learning resource, or tip..."
+              placeholder="Share a career milestone, learning resource, photo, or video..."
               className="w-full rounded-[10px] border border-ur-border bg-ur-canvas p-3 text-sm"
             />
+            {uploadErr && <p className="text-xs text-[var(--ur-rose-text)]">{uploadErr}</p>}
+            {media && (
+              <div className="relative inline-block overflow-hidden rounded-xl border border-ur-border">
+                {media.mediaType === "image" ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={media.url} alt="Upload preview" className="max-h-56 w-auto object-cover" />
+                ) : (
+                  <video src={media.url} controls className="max-h-56" />
+                )}
+                <button
+                  type="button"
+                  onClick={() => setMedia(null)}
+                  aria-label="Remove uploaded media"
+                  className="absolute top-2 right-2 rounded-full bg-black/65 p-1 text-white"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-ur-border bg-ur-canvas px-3 text-xs font-medium text-ur-ink hover:border-ur-emerald/45">
+                  {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ImageIcon className="h-3.5 w-3.5 text-ur-emerald-text" />}
+                  Photo
+                  <input type="file" accept="image/*" onChange={handleMediaUpload} className="hidden" />
+                </label>
+                <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-ur-border bg-ur-canvas px-3 text-xs font-medium text-ur-ink hover:border-ur-emerald/45">
+                  {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Video className="h-3.5 w-3.5 text-ur-emerald-text" />}
+                  Video
+                  <input type="file" accept="video/mp4,video/webm,video/quicktime" onChange={handleMediaUpload} className="hidden" />
+                </label>
                 <select
                   value={postType}
                   onChange={(e) => setPostType(e.target.value)}
@@ -100,7 +169,9 @@ export default function CommunityPage() {
                   <option value="private">Private draft</option>
                 </select>
               </div>
-              <Button type="submit" size="sm">Publish</Button>
+              <Button type="submit" size="sm" disabled={uploading || (!body.trim() && !media)}>
+                Publish
+              </Button>
             </div>
           </form>
         </CardContent>
@@ -141,6 +212,12 @@ export default function CommunityPage() {
                   </div>
                 </div>
                 <p className="text-sm whitespace-pre-wrap text-ur-ink">{p.body}</p>
+                {p.media_url && p.media_type === "video" ? (
+                  <video src={p.media_url} controls className="max-h-96 w-full rounded-xl bg-black" />
+                ) : p.media_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={p.media_url} alt="Post attachment" className="max-h-96 w-full rounded-xl object-cover" />
+                ) : null}
                 <div className="flex flex-wrap items-center gap-2 border-t border-ur-border pt-2.5 text-xs">
                   <Button
                     size="sm"

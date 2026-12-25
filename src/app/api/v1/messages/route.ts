@@ -16,8 +16,11 @@ const postSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("send_message"),
     conversationId: z.string().uuid(),
-    body: z.string().min(1).max(4000),
+    body: z.string().max(4000).optional().default(""),
     replyToId: z.string().uuid().nullable().optional(),
+    attachmentUrl: z.string().url().max(600).nullable().optional(),
+    attachmentType: z.enum(["image", "video", "document"]).nullable().optional(),
+    attachmentName: z.string().max(200).nullable().optional(),
   }),
   z.object({
     action: z.literal("edit_message"),
@@ -171,13 +174,21 @@ export async function POST(request: Request) {
         .maybeSingle();
       if (!membership) throw new AppError("FORBIDDEN", "Not a member of this conversation.", 403);
 
+      const cleanBody = d.body.trim();
+      if (!cleanBody && !d.attachmentUrl) {
+        throw new AppError("VALIDATION_ERROR", "Enter a message or attach a file.", 400);
+      }
+
       const { data: msg, error } = await admin
         .from("messages")
         .insert({
           conversation_id: d.conversationId,
           sender_user_id: user.id,
           reply_to_id: d.replyToId ?? null,
-          body: d.body.trim(),
+          body: cleanBody || (d.attachmentName ? `Sent ${d.attachmentType ?? "file"}: ${d.attachmentName}` : "Sent an attachment"),
+          attachment_url: d.attachmentUrl ?? null,
+          attachment_type: d.attachmentType ?? null,
+          attachment_name: d.attachmentName ?? null,
         })
         .select("*")
         .single();

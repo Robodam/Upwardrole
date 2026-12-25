@@ -29,6 +29,11 @@ const patchProfileSchema = z.object({
   tourDismissedAt: z.string().datetime().nullable().optional(),
   tourCurrentStep: z.number().int().min(0).max(20).optional(),
   tourPaused: z.boolean().optional(),
+  avatarUrl: z.string().max(600).nullable().optional(),
+  headline: z.string().max(160).nullable().optional(),
+  bio: z.string().max(1500).nullable().optional(),
+  preferredLanguage: z.enum(["en-GB", "en-US", "fr", "es", "de", "nl", "pt"]).optional(),
+  profileVisibility: z.enum(["public", "connections", "private"]).optional(),
 });
 
 export async function GET() {
@@ -86,6 +91,11 @@ export async function PATCH(request: Request) {
     if (input.tourDismissedAt !== undefined) update.tour_dismissed_at = input.tourDismissedAt;
     if (input.tourCurrentStep !== undefined) update.tour_current_step = input.tourCurrentStep;
     if (input.tourPaused !== undefined) update.tour_paused = input.tourPaused;
+    if (input.avatarUrl !== undefined) update.avatar_url = input.avatarUrl;
+    if (input.headline !== undefined) update.headline = input.headline;
+    if (input.bio !== undefined) update.bio = input.bio;
+    if (input.preferredLanguage !== undefined) update.preferred_language = input.preferredLanguage;
+    if (input.profileVisibility !== undefined) update.profile_visibility = input.profileVisibility;
 
     const { data, error } = await supabase
       .from("profiles")

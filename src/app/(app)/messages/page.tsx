@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Edit3, Search, Send, Trash2, Video } from "lucide-react";
+import { Edit3, FileText, Loader2, Paperclip, Plus, Search, Send, Trash2, Video, X } from "lucide-react";
 import { WorkspaceHeader } from "@/components/layout/placeholder-workspace";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,15 @@ interface MsgRow {
   body: string;
   edited_at: string | null;
   created_at: string;
+  attachment_url?: string | null;
+  attachment_type?: "image" | "video" | "document" | null;
+  attachment_name?: string | null;
+}
+
+interface MemberOption {
+  id: string;
+  full_name: string | null;
+  headline: string | null;
 }
 
 const FILTERS = ["all", "unread", "groups", "personal", "archived", "requests"] as const;
@@ -37,6 +46,14 @@ export default function MessagesPage() {
   const [search, setSearch] = React.useState("");
   const [draft, setDraft] = React.useState("");
   const [editingId, setEditingId] = React.useState<string | null>(null);
+  const [uploading, setUploading] = React.useState(false);
+  const [attachment, setAttachment] = React.useState<{
+    url: string;
+    mediaType: "image" | "video" | "document";
+    filename: string;
+  } | null>(null);
+  const [showNewPicker, setShowNewPicker] = React.useState(false);
+  const [people, setPeople] = React.useState<MemberOption[]>([]);
   const [error, setError] = React.useState<string | null>(null);
 
   const load = React.useCallback(async (convId?: string | null) => {
@@ -54,13 +71,59 @@ export default function MessagesPage() {
     load(activeId);
   }, [activeId, load]);
 
+  async function openNewChat() {
+    setShowNewPicker((v) => !v);
+    const res = await fetch("/api/v1/network");
+    if (res.ok) {
+      const json = await res.json();
+      const combined = [...(json.data.connections ?? []), ...(json.data.suggestions ?? [])];
+      setPeople(
+        Array.from(
+          new Map(combined.map((p: MemberOption) => [p.id, p])).values()
+        ) as MemberOption[]
+      );
+    }
+  }
+
+  async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    setError(null);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("folder", "messages");
+      const res = await fetch("/api/v1/media/upload", { method: "POST", body: fd });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error?.message ?? "Upload failed.");
+      setAttachment({
+        url: json.data.url,
+        mediaType: json.data.mediaType,
+        filename: json.data.filename,
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not upload file.");
+    } finally {
+      setUploading(false);
+      e.target.value = "";
+    }
+  }
+
   async function submitMessage(e: React.FormEvent) {
     e.preventDefault();
-    if (!draft.trim()) return;
+    if (!draft.trim() && !attachment) return;
     setError(null);
     const payload = editingId
       ? { action: "edit_message", messageId: editingId, body: draft }
-      : { action: "send_message", conversationId: activeId, body: draft };
+      : {
+          action: "send_message",
+          conversationId: activeId,
+          body: draft,
+          attachmentUrl: attachment?.url ?? null,
+          attachmentType: attachment?.mediaType ?? null,
+          attachmentName: attachment?.filename ?? null,
+        };
 
     const res = await fetch("/api/v1/messages", {
       method: "POST",
@@ -74,6 +137,7 @@ export default function MessagesPage() {
     }
     setDraft("");
     setEditingId(null);
+    setAttachment(null);
     load(activeId);
   }
 
@@ -93,13 +157,56 @@ export default function MessagesPage() {
         <WorkspaceHeader
           badge="Messages"
           title="Professional messaging"
-          description="One-to-one & group conversations with a 15-minute edit window, filters, and quick mock-interview invites."
+          description="One-to-one & group conversations with photo/video/file attachments, a 15-minute edit window, and mock-interview invites."
         />
-        <Button size="sm" onClick={() => router.push("/interview-centre")}>
-          <Video className="h-4 w-4" />
-          Start Mock Interview
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="outline" onClick={openNewChat}>
+            <Plus className="h-4 w-4" /> New chat
+          </Button>
+          <Button size="sm" onClick={() => router.push("/interview-centre")}>
+            <Video className="h-4 w-4" /> Start Mock Interview
+          </Button>
+        </div>
       </div>
+
+      {showNewPicker && (
+        <Card className="p-4">
+          <div className="mb-2 flex items-center justify-between">
+            <p className="text-xs font-semibold text-ur-ink">Start a conversation with a member</p>
+            <button type="button" onClick={() => setShowNewPicker(false)} className="text-ur-slate">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {people.length === 0 ? (
+              <p className="text-xs text-ur-slate">No other members found yet.</p>
+            ) : (
+              people.map((p) => (
+                <Button
+                  key={p.id}
+                  size="sm"
+                  variant="outline"
+                  onClick={async () => {
+                    const res = await fetch("/api/v1/messages", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ action: "start_conversation", memberUserIds: [p.id] }),
+                    });
+                    if (res.ok) {
+                      const json = await res.json();
+                      setShowNewPicker(false);
+                      setActiveId(json.data.conversation.id);
+                      load(json.data.conversation.id);
+                    }
+                  }}
+                >
+                  {p.full_name || "UpwardRole member"}
+                </Button>
+              ))
+            )}
+          </div>
+        </Card>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="space-y-3 p-4">
@@ -131,7 +238,7 @@ export default function MessagesPage() {
           <div className="space-y-1.5">
             {visibleConvs.length === 0 ? (
               <p className="py-6 text-center text-xs text-ur-slate">
-                No conversations match. Connect with someone in Network to start chatting.
+                No conversations yet. Click &ldquo;New chat&rdquo; above to start messaging.
               </p>
             ) : (
               visibleConvs.map((c) => (
@@ -154,7 +261,7 @@ export default function MessagesPage() {
         <Card className="flex min-h-[420px] flex-col p-4 lg:col-span-2">
           {!activeId ? (
             <div className="flex flex-1 items-center justify-center text-sm text-ur-slate">
-              Select a conversation to view messages or launch a mock interview.
+              Select a conversation or click &ldquo;New chat&rdquo; to begin.
             </div>
           ) : (
             <>
@@ -166,25 +273,30 @@ export default function MessagesPage() {
                   return (
                     <div
                       key={m.id}
-                      className={`max-w-[82%] rounded-xl px-3.5 py-2.5 text-xs ${
+                      className={`max-w-[82%] space-y-1 rounded-xl px-3.5 py-2.5 text-xs ${
                         mine
                           ? "ml-auto bg-ur-forest text-white dark:text-[#08130e]"
                           : "border border-ur-border bg-ur-canvas text-ur-ink"
                       }`}
                     >
-                      <p>{m.body}</p>
+                      {m.attachment_url && m.attachment_type === "image" && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={m.attachment_url} alt={m.attachment_name ?? "Image"} className="max-h-56 rounded-lg object-cover" />
+                      )}
+                      {m.attachment_url && m.attachment_type === "video" && (
+                        <video src={m.attachment_url} controls className="max-h-56 rounded-lg" />
+                      )}
+                      {m.attachment_url && m.attachment_type === "document" && (
+                        <a href={m.attachment_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline">
+                          <FileText className="h-3.5 w-3.5" /> {m.attachment_name ?? "Document"}
+                        </a>
+                      )}
+                      {m.body && <p>{m.body}</p>}
                       <div className="mt-1 flex items-center gap-2 text-[10px] opacity-75">
                         <span>{new Date(m.created_at).toLocaleTimeString()}</span>
                         {m.edited_at && <span>(edited)</span>}
                         {canEdit && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingId(m.id);
-                              setDraft(m.body);
-                            }}
-                            aria-label="Edit message"
-                          >
+                          <button type="button" onClick={() => { setEditingId(m.id); setDraft(m.body); }} aria-label="Edit message">
                             <Edit3 className="h-3 w-3" />
                           </button>
                         )}
@@ -210,14 +322,24 @@ export default function MessagesPage() {
                 })}
               </div>
               {error && <p className="mb-2 text-xs text-[var(--ur-rose-text)]">{error}</p>}
-              <form onSubmit={submitMessage} className="flex gap-2 border-t border-ur-border pt-3">
+              {attachment && (
+                <div className="mb-2 flex items-center justify-between rounded-lg bg-ur-canvas px-3 py-1.5 text-xs">
+                  <span>Attached: {attachment.filename}</span>
+                  <button type="button" onClick={() => setAttachment(null)}><X className="h-3.5 w-3.5" /></button>
+                </div>
+              )}
+              <form onSubmit={submitMessage} className="flex items-center gap-2 border-t border-ur-border pt-3">
+                <label className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-[10px] border border-ur-border bg-ur-canvas text-ur-slate hover:text-ur-ink" title="Upload image, video, or PDF/DOCX">
+                  {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}
+                  <input type="file" accept="image/*,video/*,.pdf,.docx" onChange={handleFile} className="hidden" />
+                </label>
                 <input
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
-                  placeholder={editingId ? "Edit message (15-min window)..." : "Write a message..."}
+                  placeholder={editingId ? "Edit message (15-min window)..." : "Write a message or attach media..."}
                   className="h-10 flex-1 rounded-[10px] border border-ur-border bg-ur-canvas px-3 text-sm"
                 />
-                <Button type="submit">
+                <Button type="submit" disabled={uploading || (!draft.trim() && !attachment)}>
                   <Send className="h-4 w-4" />
                   {editingId ? "Save" : "Send"}
                 </Button>

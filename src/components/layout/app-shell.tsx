@@ -22,6 +22,10 @@ import { AiCoachPanel } from "@/components/assistant/ai-coach-panel";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { SessionInactivityMonitor } from "@/components/auth/session-inactivity-monitor";
 import { GlobalSearchTrigger } from "@/components/search/global-search";
+import { LanguageSwitcher } from "@/components/i18n/language-switcher";
+import { useLanguage } from "@/components/i18n/language-provider";
+import { FloatingMessagesDock } from "@/components/messages/floating-messages-dock";
+import { MembershipBadge } from "@/components/membership/membership-badge";
 import {
   WelcomeAndTour,
   type OnboardingTourState,
@@ -29,16 +33,44 @@ import {
 import { MfaInviteModal } from "@/components/security/mfa-invite-modal";
 import { UR_EASE } from "@/components/motion/motion-primitives";
 import { useUiStore } from "@/lib/stores/ui-store";
+import type { TranslationKey } from "@/lib/i18n/translations";
 import type { PlanTier } from "@/types/domain";
 import { cn } from "@/lib/utils";
 
 export interface ShellUser {
   fullName: string;
   email: string;
+  avatarUrl?: string | null;
   regionLabel: string;
   planLabel: string;
   planTier?: PlanTier;
+  isAdmin?: boolean;
 }
+
+const NAV_LABEL_KEYS: Record<string, TranslationKey> = {
+  "/overview": "app.dashboard",
+  "/resume-studio": "app.resumeStudio",
+  "/job-match": "app.jobMatch",
+  "/jobs": "app.findJobs",
+  "/applications": "app.applications",
+  "/interview-centre": "app.interviewCentre",
+  "/interview-coach": "app.interviewCoach",
+  "/career-growth": "app.careerGrowth",
+  "/network": "app.network",
+  "/community": "app.community",
+  "/messages": "app.messages",
+  "/notifications": "app.notifications",
+  "/career-profile": "app.careerProfile",
+  "/advertising": "app.advertising",
+  "/templates": "app.templates",
+  "/settings/alerts": "app.jobAlerts",
+  "/settings/billing": "app.subscription",
+  "/settings/security": "app.security",
+  "/settings/privacy": "app.privacyCentre",
+  "/settings/regional": "app.regional",
+  "/settings": "app.settings",
+  "/settings/help": "app.help",
+};
 
 function getInitials(name: string, email: string): string {
   const source = name.trim() || email.trim();
@@ -61,6 +93,7 @@ function SidebarContent({
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
+  const { t } = useLanguage();
   const displayName = user?.fullName || user?.email || "UpwardRole member";
   const metaLine = user
     ? `${user.regionLabel} · ${user.planLabel}`
@@ -115,7 +148,7 @@ function SidebarContent({
         >
           <Link href="/applications/new" onClick={onNavigate} title="New application">
             <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
-            {!collapsed && <span>New application</span>}
+            {!collapsed && <span>{t("app.newApplication")}</span>}
           </Link>
         </Button>
       </div>
@@ -152,7 +185,11 @@ function SidebarContent({
                 />
               )}
               <Icon className="relative z-10 h-4 w-4 shrink-0" aria-hidden="true" />
-              {!collapsed && <span className="relative z-10 truncate">{item.label}</span>}
+              {!collapsed && (
+                <span className="relative z-10 truncate">
+                  {NAV_LABEL_KEYS[item.href] ? t(NAV_LABEL_KEYS[item.href]!) : item.label}
+                </span>
+              )}
             </Link>
           );
         })}
@@ -183,10 +220,31 @@ function SidebarContent({
                 aria-current={isActive ? "page" : undefined}
               >
                 <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                {!collapsed && <span className="truncate">{item.label}</span>}
+                {!collapsed && (
+                  <span className="truncate">
+                    {NAV_LABEL_KEYS[item.href] ? t(NAV_LABEL_KEYS[item.href]!) : item.label}
+                  </span>
+                )}
               </Link>
             );
           })}
+          {user?.isAdmin && (
+            <Link
+              href="/admin"
+              onClick={onNavigate}
+              title={collapsed ? "Admin Centre" : undefined}
+              className={cn(
+                "mt-1 flex items-center gap-2.5 rounded-[10px] px-2.5 py-1.5 text-[13px] font-semibold transition-colors",
+                collapsed && "justify-center px-0 py-2",
+                pathname === "/admin"
+                  ? "bg-ur-forest text-white dark:text-[#08130e]"
+                  : "bg-[var(--ur-accent-bg)] text-[var(--ur-accent-fg)] hover:opacity-90"
+              )}
+            >
+              <Crown className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {!collapsed && <span className="truncate">Admin Centre</span>}
+            </Link>
+          )}
         </div>
       </nav>
 
@@ -264,13 +322,21 @@ function SidebarContent({
         >
           <span
             aria-hidden="true"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--ur-accent-bg)] font-display text-xs font-semibold text-[var(--ur-accent-fg)]"
+            className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--ur-accent-bg)] font-display text-xs font-semibold text-[var(--ur-accent-fg)]"
           >
-            {getInitials(user?.fullName ?? "", user?.email ?? "")}
+            {user?.avatarUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" />
+            ) : (
+              getInitials(user?.fullName ?? "", user?.email ?? "")
+            )}
           </span>
           {!collapsed && (
             <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-semibold text-ur-ink">{displayName}</p>
+              <div className="flex items-center gap-1.5">
+                <p className="truncate text-xs font-semibold text-ur-ink">{displayName}</p>
+                {user?.planTier && <MembershipBadge tier={user.planTier} className="px-1.5 py-0 text-[9px]" />}
+              </div>
               <p className="truncate text-[11px] text-ur-slate">{metaLine}</p>
             </div>
           )}
@@ -412,7 +478,8 @@ export function AppShell({
               <BrandLogo />
             </Link>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
+            <LanguageSwitcher className="max-w-[92px] px-1.5" />
             <ThemeToggle />
             <Button asChild size="sm">
               <Link href="/applications/new">
@@ -444,8 +511,9 @@ export function AppShell({
               </>
             )}
           </button>
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             <GlobalSearchTrigger />
+            <LanguageSwitcher className="inline-flex" />
             <ThemeToggle showLabel />
             <Button
               variant="outline"
@@ -471,6 +539,7 @@ export function AppShell({
             {children}
           </motion.div>
         </main>
+        <FloatingMessagesDock />
         <AiCoachPanel />
         {onboardingState && (
           <WelcomeAndTour

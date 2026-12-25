@@ -10,7 +10,9 @@ const actionSchema = z.discriminatedUnion("action", [
     action: z.literal("create_post"),
     postType: z.enum(["update", "article", "achievement", "job_share", "cv_tip"]).default("update"),
     title: z.string().max(160).optional(),
-    body: z.string().min(3).max(5000),
+    body: z.string().min(1).max(5000),
+    mediaUrl: z.string().url().max(600).nullable().optional(),
+    mediaType: z.enum(["image", "video"]).nullable().optional(),
     visibility: z.enum(["public", "connections", "private"]).default("public"),
   }),
   z.object({
@@ -121,6 +123,8 @@ export async function POST(request: Request) {
           post_type: d.postType,
           title: d.title?.trim() || null,
           body: d.body.trim(),
+          media_url: d.mediaUrl ?? null,
+          media_type: d.mediaType ?? null,
           visibility: d.visibility,
           status: "published",
         })

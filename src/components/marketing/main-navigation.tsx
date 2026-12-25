@@ -6,21 +6,25 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, Menu, X } from "lucide-react";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { LanguageSwitcher } from "@/components/i18n/language-switcher";
+import { useLanguage } from "@/components/i18n/language-provider";
 import { Button } from "@/components/ui/button";
 import { UR_EASE } from "@/components/motion/motion-primitives";
+import type { TranslationKey } from "@/lib/i18n/translations";
 import { cn } from "@/lib/utils";
 
-const NAV_LINKS = [
-  { label: "Home", href: "/" },
-  { label: "Features", href: "/#features" },
-  { label: "Jobs", href: "/jobs" },
-  { label: "Sponsorship", href: "/sponsorship" },
-  { label: "Pricing", href: "/pricing" },
-  { label: "Resources", href: "/resources" },
-  { label: "About", href: "/about" },
+const NAV_LINKS: Array<{ key: TranslationKey; href: string }> = [
+  { key: "nav.home", href: "/" },
+  { key: "nav.features", href: "/#features" },
+  { key: "nav.jobs", href: "/jobs" },
+  { key: "nav.sponsorship", href: "/sponsorship" },
+  { key: "nav.pricing", href: "/pricing" },
+  { key: "nav.resources", href: "/resources" },
+  { key: "nav.about", href: "/about" },
 ];
 
 export function MainNavigation() {
+  const { t } = useLanguage();
   const [scrolled, setScrolled] = React.useState(false);
   const [mobileOpen, setMobileOpen] = React.useState(false);
 
@@ -51,11 +55,11 @@ export function MainNavigation() {
         >
           {NAV_LINKS.map((link) => (
             <Link
-              key={link.label}
+              key={link.key}
               href={link.href}
               className="group relative rounded-lg px-3 py-2 text-sm font-medium text-ur-slate transition-colors hover:text-ur-ink"
             >
-              <span>{link.label}</span>
+              <span>{t(link.key)}</span>
               <span
                 aria-hidden="true"
                 className="absolute right-3 bottom-1 left-3 h-0.5 origin-left scale-x-0 rounded-full bg-ur-emerald transition-transform duration-200 group-hover:scale-x-100"
@@ -65,13 +69,14 @@ export function MainNavigation() {
         </nav>
 
         <div className="flex items-center gap-2">
+          <LanguageSwitcher className="hidden sm:inline-flex" />
           <ThemeToggle />
           <Button variant="ghost" size="sm" asChild className="hidden sm:inline-flex">
-            <Link href="/login">Sign In</Link>
+            <Link href="/login">{t("nav.signin")}</Link>
           </Button>
           <Button size="sm" asChild className="hidden sm:inline-flex">
             <Link href="/signup">
-              Get Started
+              {t("nav.getstarted")}
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </Button>
@@ -101,20 +106,23 @@ export function MainNavigation() {
             className="overflow-hidden border-b border-ur-border bg-ur-surface lg:hidden"
           >
             <nav className="mx-auto flex max-w-6xl flex-col gap-1 px-5 py-4">
+              <div className="mb-2">
+                <LanguageSwitcher />
+              </div>
               {NAV_LINKS.map((link) => (
                 <Link
-                  key={link.label}
+                  key={link.key}
                   href={link.href}
                   onClick={() => setMobileOpen(false)}
                   className="rounded-lg px-3 py-2.5 text-sm font-medium text-ur-ink transition-colors hover:bg-ur-surface-muted"
                 >
-                  {link.label}
+                  {t(link.key)}
                 </Link>
               ))}
               <div className="mt-3 grid grid-cols-2 gap-2 border-t border-ur-border pt-3">
                 <Button variant="outline" asChild>
                   <Link href="/login" onClick={() => setMobileOpen(false)}>
-                    Sign In
+                    {t("nav.signin")}
                   </Link>
                 </Button>
                 <Button asChild>

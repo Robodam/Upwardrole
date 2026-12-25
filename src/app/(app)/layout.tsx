@@ -6,6 +6,7 @@ import {
   validateCurrentServerSession,
 } from "@/lib/auth/session";
 import { getSecuritySettings, hasValidMfaCookie } from "@/lib/security/mfa";
+import { getAdminRoleForUser } from "@/lib/admin/require-admin";
 import { REGION_CONFIGS } from "@/lib/regional/regions";
 import { PLAN_QUOTAS } from "@/lib/quotas/plans";
 import type { PlanTier, RegionCode } from "@/types/domain";
@@ -24,12 +25,12 @@ export default async function AppLayout({
     redirect("/login");
   }
 
-  const [profileRes, subRes, securitySettings, mfaCookieOk, aalRes, factorsRes] =
+  const [profileRes, subRes, securitySettings, mfaCookieOk, aalRes, factorsRes, adminRole] =
     await Promise.all([
       supabase
         .from("profiles")
         .select(
-          "full_name, email, default_target_region, onboarding_completed, welcome_seen_at, tour_completed_at, tour_dismissed_at, tour_current_step, tour_paused"
+          "full_name, email, avatar_url, default_target_region, onboarding_completed, welcome_seen_at, tour_completed_at, tour_dismissed_at, tour_current_step, tour_paused"
         )
         .eq("id", user.id)
         .single(),
@@ -42,6 +43,7 @@ export default async function AppLayout({
       hasValidMfaCookie(user.id),
       supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
       supabase.auth.mfa.listFactors(),
+      getAdminRoleForUser(user.id),
     ]);
 
   const hasVerifiedTotp = (factorsRes.data?.totp ?? []).some(
@@ -75,9 +77,11 @@ export default async function AppLayout({
   const shellUser: ShellUser = {
     fullName: profileRes.data?.full_name || user.user_metadata?.full_name || "",
     email: profileRes.data?.email || user.email || "",
+    avatarUrl: (profileRes.data?.avatar_url as string | null) ?? null,
     regionLabel: `${region.code} (${region.docTerm})`,
     planLabel: PLAN_QUOTAS[planTier].label,
     planTier,
+    isAdmin: Boolean(adminRole),
   };
 
   const onboardingState = {

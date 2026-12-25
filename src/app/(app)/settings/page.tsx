@@ -20,6 +20,8 @@ import {
 } from "lucide-react";
 import { WorkspaceHeader } from "@/components/layout/placeholder-workspace";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { LanguageSwitcher } from "@/components/i18n/language-switcher";
+import { ProfileAvatarCard } from "@/components/profile/profile-avatar-card";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -147,8 +149,10 @@ export default function SettingsPage() {
       <WorkspaceHeader
         badge="Account & Privacy"
         title="Settings and account controls"
-        description="Manage your email, password, appearance, billing, job alerts, data export, and account erasure."
+        description="Manage your photo, language, email, password, appearance, billing, job alerts, data export, and account erasure."
       />
+
+      <ProfileAvatarCard displayName={currentEmail} />
 
       {/* Quick Settings Navigation Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -338,16 +342,18 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
 
-      {/* Appearance */}
+      {/* Appearance & Language */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Appearance</CardTitle>
+          <CardTitle className="text-base">Appearance &amp; language</CardTitle>
           <CardDescription>
-            Switch between UpwardRole’s light warm-canvas and dark forest-charcoal themes.
+            Switch between light/dark themes and choose your preferred UpwardRole app &amp; website
+            language.
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="flex flex-wrap items-center gap-3">
           <ThemeToggle showLabel />
+          <LanguageSwitcher className="h-9 px-3" />
         </CardContent>
       </Card>
 
