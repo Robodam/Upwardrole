@@ -157,6 +157,13 @@ export default function CommunityPage() {
                 <EmojiStickerPicker
                   allowStickers={false}
                   onSelectEmoji={(emoji) => setBody((b) => `${b}${emoji}`)}
+                  onSelectGif={(gif) =>
+                    setMedia({
+                      url: gif.url,
+                      mediaType: "image",
+                      filename: gif.title,
+                    })
+                  }
                 />
                 <select
                   value={postType}
@@ -318,8 +325,19 @@ export default function CommunityPage() {
                       setCommentDrafts((prev) => ({ ...prev, [p.id]: "" }));
                       load();
                     }}
-                    className="flex gap-2"
+                    className="flex items-center gap-2"
                   >
+                    <EmojiStickerPicker
+                      allowStickers={false}
+                      allowGifs={false}
+                      onSelectEmoji={(emoji) =>
+                        setCommentDrafts((prev) => ({
+                          ...prev,
+                          [p.id]: `${prev[p.id] ?? ""}${emoji}`,
+                        }))
+                      }
+                      buttonClassName="h-8 w-8 rounded-lg"
+                    />
                     <input
                       value={commentDrafts[p.id] ?? ""}
                       onChange={(e) => setCommentDrafts((prev) => ({ ...prev, [p.id]: e.target.value }))}

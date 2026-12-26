@@ -218,7 +218,7 @@ export function EmojiStickerPicker({
         <div
           role="dialog"
           aria-label="Emoji and sticker picker"
-          className="absolute right-0 bottom-11 z-50 w-[290px] overflow-hidden rounded-2xl border border-ur-border bg-ur-surface shadow-[var(--ur-shadow-elevated)]"
+          className="fixed bottom-16 left-3 z-[90] w-[min(320px,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-ur-border bg-ur-surface shadow-[var(--ur-shadow-elevated)] sm:absolute sm:right-auto sm:bottom-11 sm:left-0 sm:w-[320px]"
         >
           <div className="flex items-center justify-between border-b border-ur-border px-2.5 py-2">
             <div className="flex gap-1">

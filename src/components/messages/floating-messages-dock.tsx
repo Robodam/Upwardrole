@@ -11,6 +11,7 @@ import {
   MessageCircle,
   Minimize2,
   Paperclip,
+  Phone,
   Plus,
   Send,
   Video,
@@ -20,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { UR_EASE } from "@/components/motion/motion-primitives";
 import { EmojiStickerPicker, StickerBadge } from "@/components/messaging/emoji-sticker-picker";
+import { InChatCallPanel, type CallSession } from "@/components/messages/in-chat-call-panel";
 import { handleSafePaste } from "@/lib/sanitize/paste";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { useUiStore } from "@/lib/stores/ui-store";
@@ -28,6 +30,7 @@ import { cn } from "@/lib/utils";
 interface Conversation {
   id: string;
   displayTitle: string;
+  presenceLabel?: string;
   unread: boolean;
   unreadCount?: number;
   lastReadAt?: string | null;
@@ -73,7 +76,24 @@ export function FloatingMessagesDock() {
     mediaSource?: "upload" | "giphy" | "tenor" | "external";
   } | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  const [activeCall, setActiveCall] = React.useState<CallSession | null>(null);
   const bottomRef = React.useRef<HTMLDivElement>(null);
+
+  async function initiateDockCall(callType: "audio" | "video") {
+    if (!activeConv) return;
+    setError(null);
+    const res = await fetch("/api/v1/messages/calls", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "initiate", conversationId: activeConv.id, callType }),
+    });
+    const json = await res.json().catch(() => null);
+    if (!res.ok) {
+      setError(json?.error?.message ?? "Could not start call.");
+      return;
+    }
+    setActiveCall(json.data.call);
+  }
 
   const loadConversations = React.useCallback(async (convId?: string | null) => {
     try {
@@ -263,13 +283,18 @@ export function FloatingMessagesDock() {
                     <ArrowLeft className="h-4 w-4" />
                   </button>
                 )}
-                <p className="truncate font-display text-sm font-semibold">
-                  {view === "chat"
-                    ? activeConv?.displayTitle ?? t("chat.title")
-                    : view === "new"
-                      ? "New message"
-                      : t("chat.title")}
-                </p>
+                <div className="min-w-0">
+                  <p className="truncate font-display text-sm font-semibold">
+                    {view === "chat"
+                      ? activeConv?.displayTitle ?? t("chat.title")
+                      : view === "new"
+                        ? "New message"
+                        : t("chat.title")}
+                  </p>
+                  {view === "chat" && activeConv?.presenceLabel && (
+                    <p className="text-[10px] text-white/80">{activeConv.presenceLabel}</p>
+                  )}
+                </div>
               </div>
               <div className="flex items-center gap-1">
                 {view === "list" && (
@@ -284,15 +309,26 @@ export function FloatingMessagesDock() {
                   </button>
                 )}
                 {view === "chat" && (
-                  <Link
-                    href="/interview-centre"
-                    title="Start Mock Interview"
-                    aria-label="Start Mock Interview"
-                    className="rounded-lg p-1.5 hover:bg-white/15"
-                    onClick={() => setOpen(false)}
-                  >
-                    <Video className="h-4 w-4" />
-                  </Link>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => void initiateDockCall("audio")}
+                      title="Start audio call"
+                      aria-label="Start audio call"
+                      className="rounded-lg p-1.5 hover:bg-white/15"
+                    >
+                      <Phone className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void initiateDockCall("video")}
+                      title="Start video call"
+                      aria-label="Start video call"
+                      className="rounded-lg p-1.5 hover:bg-white/15"
+                    >
+                      <Video className="h-4 w-4" />
+                    </button>
+                  </>
                 )}
                 <button
                   type="button"
@@ -322,6 +358,46 @@ export function FloatingMessagesDock() {
               <p className="border-b border-ur-rose/30 bg-ur-rose-bg px-3 py-2 text-[11px] text-[var(--ur-rose-text)]">
                 {error}
               </p>
+            )}
+
+            {activeCall && (
+              <div className="border-b border-ur-border p-2">
+                <InChatCallPanel
+                  call={activeCall}
+                  isIncoming={false}
+                  onAccept={async (id) => {
+                    await fetch("/api/v1/messages/calls", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ action: "accept", callId: id }),
+                    });
+                  }}
+                  onDecline={async (id) => {
+                    await fetch("/api/v1/messages/calls", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ action: "decline", callId: id }),
+                    });
+                    setActiveCall(null);
+                  }}
+                  onEnd={async (id) => {
+                    await fetch("/api/v1/messages/calls", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ action: "end", callId: id }),
+                    });
+                    setActiveCall(null);
+                    if (activeConv) void loadConversations(activeConv.id);
+                  }}
+                  onToggleRecordingConsent={async (id, consent) => {
+                    await fetch("/api/v1/messages/calls", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ action: "consent_recording", callId: id, consent }),
+                    });
+                  }}
+                />
+              </div>
             )}
 
             {/* Body */}

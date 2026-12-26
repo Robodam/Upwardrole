@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowUpRight,
   Crown,
+  HelpCircle,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
@@ -25,6 +26,8 @@ import { SessionInactivityMonitor } from "@/components/auth/session-inactivity-m
 import { GlobalSearchTrigger } from "@/components/search/global-search";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { FloatingMessagesDock } from "@/components/messages/floating-messages-dock";
+import { AvailabilityStatusPicker } from "@/components/profile/availability-status-picker";
+import { PageVisitRatingPrompt } from "@/components/feedback/page-visit-rating-prompt";
 import { MembershipBadge } from "@/components/membership/membership-badge";
 import {
   WelcomeAndTour,
@@ -343,8 +346,10 @@ function SidebarContent({
                 {user?.planTier && <MembershipBadge tier={user.planTier} className="px-1.5 py-0 text-[9px]" />}
               </div>
               <p className="truncate text-[11px] text-ur-slate">{metaLine}</p>
+              <AvailabilityStatusPicker />
             </div>
           )}
+          {collapsed && <AvailabilityStatusPicker compact />}
           <SignOutButton />
         </div>
       </div>
@@ -622,6 +627,14 @@ export function AppShell({
             </nav>
 
             <span className="mx-1 h-5 w-px bg-ur-border" aria-hidden="true" />
+            <Link
+              href={`/settings/help?topic=${encodeURIComponent(pathname.split("/").filter(Boolean)[0] ?? "overview")}`}
+              title="Help for this page"
+              aria-label="Help guide for this page"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-ur-slate transition-colors hover:bg-ur-surface-muted hover:text-ur-ink"
+            >
+              <HelpCircle className="h-[18px] w-[18px]" aria-hidden="true" />
+            </Link>
             <ThemeToggle />
             <Button
               variant="outline"
@@ -649,6 +662,7 @@ export function AppShell({
           </motion.div>
         </main>
         <FloatingMessagesDock />
+        <PageVisitRatingPrompt />
         <AiCoachPanel />
         {onboardingState && (
           <WelcomeAndTour

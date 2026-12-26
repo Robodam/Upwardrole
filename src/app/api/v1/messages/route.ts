@@ -111,20 +111,52 @@ export async function GET(request: Request) {
     const otherUserIds = Array.from(
       new Set((allMembersRes.data ?? []).map((m) => m.user_id).filter((id) => id !== user.id))
     );
-    const { data: profs } =
-      otherUserIds.length > 0
-        ? await admin
-            .from("profiles")
-            .select("id, full_name, headline")
-            .in("id", otherUserIds)
-        : { data: [] };
-    const profMap = new Map((profs ?? []).map((p) => [p.id, p]));
+    let profs: Array<{
+      id: string;
+      full_name: string | null;
+      headline: string | null;
+      availability_status?: string | null;
+      last_seen_at?: string | null;
+      show_presence?: boolean | null;
+    }> = [];
+    if (otherUserIds.length > 0) {
+      const pRes = await admin
+        .from("profiles")
+        .select("id, full_name, headline, availability_status, last_seen_at, show_presence")
+        .in("id", otherUserIds);
+      if (pRes.error?.code === "42703") {
+        const fb = await admin
+          .from("profiles")
+          .select("id, full_name, headline")
+          .in("id", otherUserIds);
+        profs = fb.data ?? [];
+      } else {
+        profs = pRes.data ?? [];
+      }
+    }
+    const profMap = new Map(profs.map((p) => [p.id, p]));
     const memMap = new Map(memberships.map((m) => [m.conversation_id, m]));
+
+    const computePresence = (p?: (typeof profs)[number]): string => {
+      if (!p || p.show_presence === false) return "Hidden";
+      if (p.availability_status === "offline") return "Offline";
+      if (p.availability_status === "busy") return "Busy";
+      if (p.availability_status === "out_of_office") return "Working out of office";
+      if (p.last_seen_at && Date.now() - new Date(p.last_seen_at).getTime() <= 5 * 60 * 1000) {
+        return "Online";
+      }
+      return "Offline";
+    };
 
     const conversations = (convsRes.data ?? []).map((c) => {
       const members = (allMembersRes.data ?? [])
         .filter((m) => m.conversation_id === c.id && m.user_id !== user.id)
-        .map((m) => profMap.get(m.user_id) ?? { id: m.user_id, full_name: "Member", headline: "" });
+        .map((m) => {
+          const p = profMap.get(m.user_id);
+          return p
+            ? { ...p, presenceLabel: computePresence(p) }
+            : { id: m.user_id, full_name: "Member", headline: "", presenceLabel: "Hidden" };
+        });
       const meta = memMap.get(c.id);
       const lastReadMs = meta?.last_read_at ? new Date(meta.last_read_at).getTime() : 0;
       const unreadCount = (recentMsgsRes.data ?? []).filter(
@@ -137,6 +169,7 @@ export async function GET(request: Request) {
       return {
         ...c,
         displayTitle: c.title || members.map((m) => m.full_name).join(", ") || "Conversation",
+        presenceLabel: members.length === 1 ? members[0]?.presenceLabel ?? "Hidden" : undefined,
         members,
         isArchived: Boolean(meta?.is_archived),
         isRequest: Boolean(meta?.is_request),

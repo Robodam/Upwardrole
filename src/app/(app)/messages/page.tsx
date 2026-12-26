@@ -34,6 +34,7 @@ import { Card } from "@/components/ui/card";
 interface Conversation {
   id: string;
   displayTitle: string;
+  presenceLabel?: string;
   is_group: boolean;
   isArchived: boolean;
   isRequest: boolean;
@@ -385,9 +386,14 @@ export default function MessagesPage() {
                       activeId === c.id ? "bg-[var(--ur-accent-bg)] text-[var(--ur-accent-fg)]" : "hover:bg-ur-canvas"
                     }`}
                   >
-                    <span className={`truncate ${c.unread ? "font-bold" : "font-medium"}`}>
-                      {c.displayTitle}
-                    </span>
+                    <div className="min-w-0">
+                      <span className={`block truncate ${c.unread ? "font-bold" : "font-medium"}`}>
+                        {c.displayTitle}
+                      </span>
+                      {c.presenceLabel && (
+                        <span className="text-[10px] text-ur-slate">{c.presenceLabel}</span>
+                      )}
+                    </div>
                     {cnt > 0 && <Badge variant="emerald">{cnt}</Badge>}
                   </button>
                 );
@@ -416,7 +422,11 @@ export default function MessagesPage() {
                     {activeConv?.displayTitle ?? "Conversation"}
                   </p>
                   <p className="text-[11px] text-ur-slate">
-                    {activeConv?.is_group ? "Group chat" : "Direct conversation"}
+                    {activeConv?.is_group
+                      ? "Group chat"
+                      : activeConv?.presenceLabel
+                        ? `${activeConv.presenceLabel} · Direct conversation`
+                        : "Direct conversation"}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">

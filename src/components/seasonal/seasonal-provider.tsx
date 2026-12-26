@@ -107,6 +107,21 @@ export function SeasonalProvider({ children }: { children: React.ReactNode }) {
   const effectiveSnow =
     config.active && config.showSnowfall && !userDisabled && !reducedMotion && !tabHidden && !callActive;
 
+  // Swap browser tab favicon between original and integrated Christmas-hat SVG
+  React.useEffect(() => {
+    const targetHref = effectiveHat ? "/favicon-christmas.svg?v=2026" : "/favicon.svg";
+    let link = document.querySelector<HTMLLinkElement>('link[rel="icon"][type="image/svg+xml"]');
+    if (!link) {
+      link = document.createElement("link");
+      link.rel = "icon";
+      link.type = "image/svg+xml";
+      document.head.appendChild(link);
+    }
+    if (link.getAttribute("href") !== targetHref) {
+      link.setAttribute("href", targetHref);
+    }
+  }, [effectiveHat]);
+
   return (
     <SeasonalContext.Provider
       value={{
